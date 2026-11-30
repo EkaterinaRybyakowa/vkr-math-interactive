@@ -19,7 +19,6 @@
 
         body { background-color: var(--bg-gray); color: var(--text-dark); padding-bottom: 50px; }
 
-        /* --- Шапка --- */
         header {
             background: var(--card-white);
             padding: 15px 40px;
@@ -29,24 +28,14 @@
             border-bottom: 1px solid var(--border-color);
         }
 
-        /* Контейнер для сообщений и кнопки выхода */
         .header-right {
             display: flex;
             align-items: center;
             gap: 20px;
         }
 
-        /* Сообщения (Flash) */
-        .flash-messages {
-            display: flex;
-            gap: 10px;
-        }
-        .alert {
-            padding: 8px 16px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 500;
-        }
+        .flash-messages { display: flex; gap: 10px; }
+        .alert { padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; }
         .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
         .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
 
@@ -65,15 +54,40 @@
         }
         .btn-logout:hover { background: #fef2f2; border-color: #ef4444; }
 
-        /* --- Основной контейнер --- */
         .container { max-width: 900px; margin: 30px auto; padding: 0 20px; }
 
-        /* --- Данные учителя --- */
-        .teacher-header { margin-bottom: 30px; padding-bottom: 20px; border-bottom: 2px solid var(--border-color); }
+        .teacher-header { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 2px solid var(--border-color); }
         .teacher-header h1 { font-size: 28px; font-weight: 700; margin-bottom: 5px; }
         .teacher-header p { font-size: 16px; color: var(--text-gray); }
 
-        /* --- Вкладки --- */
+        /* Поиск и сортировка */
+        .search-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .search-bar form { display: flex; gap: 10px; flex: 1; min-width: 250px; align-items: center; }
+        .search-bar input { flex: 1; padding: 10px 35px 10px 10px; border: 1px solid var(--border-color); border-radius: 8px; outline: none; width: 100%; }
+        .search-bar select { padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; outline: none; background: white; cursor: pointer; }
+        .btn-search { padding: 10px 16px; background: var(--primary-blue); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+
+        /* Обертка для инпута с крестиком */
+        .search-input-wrapper { position: relative; flex: 1; display: flex; }
+        .clear-search-btn {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            font-size: 16px;
+            color: var(--text-gray);
+            cursor: pointer;
+            padding: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: 0.2s;
+        }
+        .clear-search-btn:hover { color: var(--text-dark); background: var(--hover-bg); }
+
         .tabs { display: flex; gap: 10px; margin-bottom: 25px; }
         .tab-btn {
             background: transparent;
@@ -89,7 +103,6 @@
         .tab-btn.active { background: var(--primary-blue); color: white; border-color: var(--primary-blue); }
         .tab-btn:hover:not(.active) { background: var(--hover-bg); }
 
-        /* --- Сетка карточек --- */
         .content-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -114,7 +127,7 @@
         .card p { font-size: 13px; color: var(--text-gray); line-height: 1.5; margin-bottom: 15px; }
         .card-meta { font-size: 12px; color: #94a3b8; display: flex; justify-content: space-between; margin-bottom: 10px; }
 
-        .card-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border-color); }
+        .card-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border-color); flex-wrap: wrap; }
         .btn-small {
             flex: 1;
             padding: 6px 10px;
@@ -158,7 +171,7 @@
             line-height: 1.6;
         }
 
-        /* --- График активности --- */
+        /* --- ГРАФИК АКТИВНОСТИ --- */
         .chart-section { background: var(--card-white); padding: 25px; border-radius: 12px; border: 1px solid var(--border-color); }
         .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
         .chart-header h2 { font-size: 18px; }
@@ -177,18 +190,23 @@
         }
         .period-select:hover, .period-select:focus { border-color: var(--primary-blue); }
 
-        .chart-container { width: 100%; height: 220px; position: relative; overflow-x: auto; overflow-y: hidden; }
+        .chart-container {
+            width: 100%;
+            height: 260px;
+            position: relative;
+            overflow-x: auto;
+            overflow-y: visible;
+            padding-top: 30px;
+        }
         .chart-axis { position: absolute; bottom: 30px; left: 0; width: 100%; height: 1px; background-color: var(--border-color); }
         .chart-labels { display: flex; justify-content: space-around; margin-top: 10px; padding: 0 10px; font-size: 12px; color: var(--text-gray); min-width: 100%; }
-        .chart-bars { display: flex; align-items: flex-end; justify-content: space-around; height: 160px; padding-bottom: 30px; min-width: 100%; }
+        .chart-bars { display: flex; align-items: flex-end; justify-content: space-around; height: 190px; padding-bottom: 30px; min-width: 100%; }
         .bar-container { display: flex; flex-direction: column; align-items: center; width: 30px; height: 100%; justify-content: flex-end; flex-shrink: 0; }
-        .bar { width: 100%; background-color: var(--primary-blue); border-radius: 4px 4px 0 0; transition: height 0.3s ease; position: relative; }
-        .bar-value { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 600; color: var(--primary-blue); }
+        .bar { width: 100%; background-color: var(--primary-blue); border-radius: 4px 4px 0 0; transition: height 0.3s ease; position: relative; cursor: pointer; }
 
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
-        /* --- Модальное окно --- */
         .modal-overlay {
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -241,40 +259,6 @@
 
         .modal-subtitle { font-size: 14px; color: var(--text-gray); margin-bottom: 20px; }
 
-        .template-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 25px; max-height: 300px; overflow-y: auto; padding-right: 5px; }
-
-        .template-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 15px;
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            cursor: pointer;
-            transition: all 0.2s;
-            background: #f8fafc;
-        }
-        .template-item:hover { border-color: var(--primary-blue); background: #eff6ff; transform: translateX(3px); }
-        .template-info h4 { font-size: 15px; margin-bottom: 3px; }
-        .template-info span { font-size: 12px; color: var(--text-gray); }
-        .template-icon { font-size: 20px; color: var(--primary-blue); font-weight: bold; }
-
-        .modal-divider {
-            display: flex;
-            align-items: center;
-            text-align: center;
-            color: var(--text-gray);
-            font-size: 13px;
-            margin-bottom: 20px;
-        }
-        .modal-divider::before, .modal-divider::after {
-            content: '';
-            flex: 1;
-            border-bottom: 1px solid var(--border-color);
-        }
-        .modal-divider::before { margin-right: 10px; }
-        .modal-divider::after { margin-left: 10px; }
-
         .btn-create-zero {
             display: block;
             width: 100%;
@@ -295,15 +279,16 @@
             .content-grid { grid-template-columns: 1fr; }
             .teacher-header h1 { font-size: 22px; }
             .modal { padding: 20px; }
+            .search-bar form { flex-direction: column; align-items: stretch; }
+            .search-input-wrapper { width: 100%; }
         }
     </style>
 </head>
 <body>
 
     <header>
-        <div></div> <!-- Пустой div для выравнивания -->
+        <div></div>
         <div class="header-right">
-            <!-- Вывод флеш-сообщений -->
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     <div class="flash-messages">
@@ -313,18 +298,32 @@
                     </div>
                 {% endif %}
             {% endwith %}
-
-            <!-- Кнопка выхода -->
             <a href="{{ url_for('logout') }}" class="btn-logout">Выйти из системы</a>
         </div>
     </header>
 
     <div class="container">
 
-        <!-- Данные текущего учителя -->
         <div class="teacher-header">
             <h1>{{ current_user.last_name }} {{ current_user.first_name }}</h1>
             <p>Учитель {{ current_user.subject }}</p>
+        </div>
+
+        <!-- Поиск и сортировка (GET — CSRF-токен не нужен) -->
+        <div class="search-bar">
+            <form method="GET" id="searchForm">
+                <div class="search-input-wrapper">
+                    <input type="text" name="q" id="searchInput" value="{{ search_query }}" placeholder="Поиск по названию...">
+                    <button type="button" id="clearSearch" class="clear-search-btn" style="display: {{ 'block' if search_query else 'none' }};" title="Очистить поиск">✕</button>
+                </div>
+                <select name="sort" id="sortSelect" onchange="this.form.submit()">
+                    <option value="date_desc" {% if sort_by =='date_desc' %}selected{% endif %}>Сначала новые</option>
+                    <option value="date_asc" {% if sort_by =='date_asc' %}selected{% endif %}>Сначала старые</option>
+                    <option value="title_asc" {% if sort_by =='title_asc' %}selected{% endif %}>А-Я</option>
+                    <option value="title_desc" {% if sort_by =='title_desc' %}selected{% endif %}>Я-А</option>
+                </select>
+                <button type="submit" class="btn-search">Найти</button>
+            </form>
         </div>
 
         <div class="tabs">
@@ -337,37 +336,66 @@
             <button class="btn-add-task" onclick="openModal()">+ Добавить новое задание</button>
 
             <div class="content-grid">
-                <!-- Примеры заданий (пока статичные, позже заменим на данные из БД) -->
+                {% for task in tasks %}
                 <div class="card">
-                    <h3>Дроби. Сложение и вычитание</h3>
-                    <p>Интерактивное задание для 5 класса. Ученикам нужно перетаскивать правильные ответы в ячейки.</p>
-                    <div class="card-meta"><span>Создано: 15 мая</span><span>25 слайдов</span></div>
+                    <h3>{{ task.title }}</h3>
+                    <p>{{ task.description or "Описание отсутствует" }}</p>
+                    <div class="card-meta">
+                        <span>Создано: {{ task.created_at.strftime('%d.%m.%Y') }}</span>
+                    </div>
                     <div class="card-actions">
-                        <button class="btn-small btn-save-template" onclick="saveAsTemplate('Дроби. Сложение и вычитание')">Сохранить как шаблон</button>
-                        <button class="btn-small btn-edit">Редактировать</button>
+                        <button class="btn-small btn-edit" onclick="previewTask('{{ task.title|replace("'", "\\'") }}', '{{ task.description|replace("'", "\\'")|replace("\n", "\\n") }}')">Показать</button>
+                        <a href="{{ url_for('edit_task_info', task_id=task.id) }}" class="btn-small btn-edit" style="text-decoration: none; display: flex; align-items: center; justify-content: center;">Изменить</a>
+                        <a href="{{ url_for('editor', task_id=task.id) }}" class="btn-small btn-edit" style="text-decoration: none; display: flex; align-items: center; justify-content: center; background: #eff6ff; color: #2563eb; border-color: #bfdbfe;">Редактор</a>
+                        <form method="POST" action="{{ url_for('save_as_template', task_id=task.id) }}" style="flex: 1; margin: 0;">
+                            <!-- CSRF-токен -->
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn-small btn-save-template" style="width: 100%;">В шаблон</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('delete_task', task_id=task.id) }}" style="flex: 1; margin: 0;" onsubmit="return confirm('Удалить задание?');">
+                            <!-- CSRF-токен -->
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn-small btn-edit" style="width: 100%; color: #ef4444; border-color: #fecaca; background: #fef2f2;">Удалить</button>
+                        </form>
                     </div>
                 </div>
-                <div class="card">
-                    <h3>Теорема Пифагора</h3>
-                    <p>Визуализация с доказательством теоремы. Используются анимации и подсказки.</p>
-                    <div class="card-meta"><span>Создано: 12 мая</span><span>12 слайдов</span></div>
-                    <div class="card-actions">
-                        <button class="btn-small btn-save-template" onclick="saveAsTemplate('Теорема Пифагора')">Сохранить как шаблон</button>
-                        <button class="btn-small btn-edit">Редактировать</button>
-                    </div>
+                {% else %}
+                <div class="empty-state" style="grid-column: 1 / -1;">
+                    У вас пока нет заданий.<br>
+                    Нажмите «+ Добавить новое задание», чтобы создать первое.
                 </div>
+                {% endfor %}
             </div>
         </div>
 
         <!-- Вкладка: Мои шаблоны -->
         <div id="my-templates" class="tab-content">
-            <div class="empty-state" id="empty-templates">
-                У вас пока нет сохранённых шаблонов.<br>
-                Создайте задание и нажмите «Сохранить как шаблон», чтобы оно появилось здесь.<br><br>
-                <span style="font-size: 13px; color: #94a3b8;">Здесь также будут появляться готовые заготовки от разработчиков.</span>
-            </div>
-
-            <div class="content-grid" id="template-grid" style="display: none;"></div>
+            {% if templates %}
+                <div class="content-grid">
+                    {% for template in templates %}
+                    <div class="card">
+                        <h3>{{ template.title }}</h3>
+                        <p>{{ template.description or "Описание отсутствует" }}</p>
+                        <div class="card-meta">
+                            <span>Сохранено: {{ template.created_at.strftime('%d.%m.%Y') }}</span>
+                            <span>Шаблон</span>
+                        </div>
+                        <div class="card-actions">
+                            <form method="POST" action="{{ url_for('delete_template', template_id=template.id) }}" style="flex: 1; margin: 0;" onsubmit="return confirm('Удалить шаблон?');">
+                                <!-- CSRF-токен -->
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn-small btn-edit" style="width: 100%; color: #ef4444; border-color: #fecaca; background: #fef2f2;">Удалить</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    У вас пока нет сохранённых шаблонов.<br>
+                    Создайте задание и нажмите «Сохранить как шаблон», чтобы оно появилось здесь.
+                </div>
+            {% endif %}
         </div>
 
         <!-- График активности -->
@@ -391,42 +419,28 @@
 
     </div>
 
-    <!-- Модальное окно -->
+    <!-- МОДАЛЬНОЕ ОКНО: только форма для создания задания -->
     <div class="modal-overlay" id="createModal">
         <div class="modal">
             <div class="modal-header">
                 <h2>Создание нового задания</h2>
                 <button class="btn-close" onclick="closeModal()">&times;</button>
             </div>
-            <p class="modal-subtitle">Выберите готовый шаблон-заготовку или начните с пустого листа:</p>
 
-            <div class="template-list">
-                <div class="template-item" onclick="selectTemplate('Геометрия: Построение сечений')">
-                    <div class="template-info">
-                        <h4>Геометрия: Построение сечений</h4>
-                        <span>Интерактивная доска • 3D-модель</span>
-                    </div>
-                    <span class="template-icon">➔</span>
-                </div>
-                <div class="template-item" onclick="selectTemplate('Алгебра: Графики функций')">
-                    <div class="template-info">
-                        <h4>Алгебра: Графики функций</h4>
-                        <span>Интерактивная доска • Парабола</span>
-                    </div>
-                    <span class="template-icon">➔</span>
-                </div>
-                <div class="template-item" onclick="selectTemplate('Тригонометрия: Единичная окружность')">
-                    <div class="template-info">
-                        <h4>Тригонометрия: Единичная окружность</h4>
-                        <span>Интерактивная доска • Синус и косинус</span>
-                    </div>
-                    <span class="template-icon">➔</span>
-                </div>
-            </div>
+            <form method="POST" action="{{ url_for('create_task') }}">
+                <!-- CSRF-токен -->
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-            <div class="modal-divider">ИЛИ</div>
-
-            <button class="btn-create-zero" onclick="createFromScratch()">Создать с нуля (пустой лист)</button>
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; font-size: 14px; color: #64748b;">Название задания</label>
+                    <input type="text" name="title" required style="width: 100%; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; outline: none; box-sizing: border-box;">
+                </div>
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 5px; font-size: 14px; color: #64748b;">Описание (необязательно)</label>
+                    <textarea name="description" rows="3" style="width: 100%; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; outline: none; box-sizing: border-box; resize: vertical; font-family: inherit;"></textarea>
+                </div>
+                <button type="submit" class="btn-create-zero">Создать задание</button>
+            </form>
         </div>
     </div>
 
@@ -436,65 +450,71 @@
             var i;
             var x = document.getElementsByClassName("tab-content");
             for (i = 0; i < x.length; i++) x[i].style.display = "none";
-
             var tabBtns = document.getElementsByClassName("tab-btn");
             for (i = 0; i < tabBtns.length; i++) tabBtns[i].className = tabBtns[i].className.replace(" active", "");
-
             document.getElementById(tabName).style.display = "block";
             event.currentTarget.className += " active";
         }
 
-        // Модальное окно
+        // Модальное окно создания
         function openModal() { document.getElementById('createModal').classList.add('active'); }
         function closeModal() { document.getElementById('createModal').classList.remove('active'); }
         document.getElementById('createModal').addEventListener('click', function(e) {
             if (e.target === this) closeModal();
         });
 
-        function selectTemplate(templateName) {
-            alert('Выбран шаблон: ' + templateName + '\n\nПереход к редактору задания.');
-            closeModal();
-        }
-        function createFromScratch() {
-            alert('Переход к пустому редактору интерактивной доски.');
-            closeModal();
-        }
-
-        // Сохранить как шаблон
-        function saveAsTemplate(taskName) {
-            const templateGrid = document.getElementById('template-grid');
-            const emptyState = document.getElementById('empty-templates');
-            emptyState.style.display = 'none';
-            templateGrid.style.display = 'grid';
-
-            const newCard = document.createElement('div');
-            newCard.className = 'card';
-            newCard.innerHTML = `
-                <h3>${taskName} (шаблон)</h3>
-                <p>Сохранённый вами шаблон для быстрого создания похожих заданий.</p>
-                <div class="card-meta"><span>Сохранено: только что</span><span>Шаблон</span></div>
-                <div class="card-actions">
-                    <button class="btn-small btn-edit" onclick="alert('Использование шаблона: ${taskName}')">Использовать</button>
+        // Предпросмотр задания
+        function previewTask(title, description) {
+            const modal = document.createElement('div');
+            modal.style.cssText = 'position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 1000;';
+            modal.innerHTML = `
+                <div style="background: white; padding: 30px; border-radius: 16px; max-width: 500px; width: 90%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
+                    <h2 style="margin-top: 0; color: #1e293b; word-wrap: break-word;">${title}</h2>
+                    <p style="color: #64748b; line-height: 1.6; margin-bottom: 20px; white-space: pre-wrap;">${description || 'Описание отсутствует'}</p>
+                    <button onclick="this.closest('div[style*=\\'position: fixed\\']').remove()" style="width: 100%; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">Закрыть</button>
                 </div>
             `;
-            templateGrid.appendChild(newCard);
-            alert('Задание "' + taskName + '" сохранено как шаблон!');
+            document.body.appendChild(modal);
+            modal.addEventListener('click', function(e) {
+                if (e.target === this) this.remove();
+            });
         }
 
-        // --- ГРАФИК АКТИВНОСТИ ---
-        const chartData = {
-            7: { labels: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], values: [0, 1, 2, 3, 1, 0, 2] },
-            30: { labels: ['1 нед', '2 нед', '3 нед', '4 нед'], values: [5, 8, 3, 7] },
-            90: { labels: ['Март', 'Апрель', 'Май'], values: [12, 18, 9] },
-            180: { labels: ['Дек', 'Янв', 'Фев', 'Март', 'Апр', 'Май'], values: [5, 8, 12, 15, 10, 18] },
-            365: { labels: ['Янв', 'Фев', 'Март', 'Апр', 'Май', 'Июнь', 'Июль', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'], values: [10, 12, 15, 14, 18, 5, 3, 8, 20, 22, 18, 25] }
-        };
+        // Очистка поиска крестиком
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('searchInput');
+            const clearBtn = document.getElementById('clearSearch');
+            const searchForm = document.getElementById('searchForm');
+
+            function toggleClearButton() {
+                if (searchInput.value.length > 0) {
+                    clearBtn.style.display = 'block';
+                } else {
+                    clearBtn.style.display = 'none';
+                }
+            }
+
+            searchInput.addEventListener('input', toggleClearButton);
+
+            clearBtn.addEventListener('click', function() {
+                searchInput.value = '';
+                toggleClearButton();
+                searchForm.submit();
+            });
+
+            toggleClearButton();
+        });
+
+        // --- ГРАФИК АКТИВНОСТИ (С ПОДСКАЗКАМИ) ---
+        const chartData = {{ activity_data | tojson }};
 
         function updateChart() {
             const period = document.getElementById('periodSelect').value;
             const data = chartData[period];
             const barsContainer = document.getElementById('chartBars');
             const labelsContainer = document.getElementById('chartLabels');
+
+            if (!data) return;
 
             barsContainer.innerHTML = '';
             labelsContainer.innerHTML = '';
@@ -504,17 +524,59 @@
             data.values.forEach((value, index) => {
                 const barContainer = document.createElement('div');
                 barContainer.className = 'bar-container';
+                barContainer.style.position = 'relative';
 
                 const bar = document.createElement('div');
                 bar.className = 'bar';
                 const heightPercent = (value / maxValue) * 100;
                 bar.style.height = heightPercent + '%';
+                bar.style.cursor = 'pointer';
 
-                const barValue = document.createElement('span');
-                barValue.className = 'bar-value';
-                barValue.textContent = value;
+                if (value === 0) {
+                    const zeroLabel = document.createElement('span');
+                    zeroLabel.style.position = 'absolute';
+                    zeroLabel.style.bottom = '-25px';
+                    zeroLabel.style.left = '50%';
+                    zeroLabel.style.transform = 'translateX(-50%)';
+                    zeroLabel.style.fontSize = '12px';
+                    zeroLabel.style.color = '#94a3b8';
+                    zeroLabel.textContent = '0';
+                    barContainer.appendChild(zeroLabel);
+                }
 
-                bar.appendChild(barValue);
+                const tooltip = document.createElement('div');
+                tooltip.textContent = value;
+                tooltip.style.cssText = `
+                    position: absolute;
+                    bottom: 100%;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    background: #1e293b;
+                    color: white;
+                    padding: 4px 8px;
+                    border-radius: 4px;
+                    font-size: 12px;
+                    font-weight: bold;
+                    opacity: 0;
+                    visibility: hidden;
+                    transition: opacity 0.2s, visibility 0.2s;
+                    margin-bottom: 5px;
+                    pointer-events: none;
+                    z-index: 10;
+                    white-space: nowrap;
+                `;
+
+                bar.addEventListener('mouseenter', () => {
+                    tooltip.style.opacity = '1';
+                    tooltip.style.visibility = 'visible';
+                });
+
+                bar.addEventListener('mouseleave', () => {
+                    tooltip.style.opacity = '0';
+                    tooltip.style.visibility = 'hidden';
+                });
+
+                bar.appendChild(tooltip);
                 barContainer.appendChild(bar);
                 barsContainer.appendChild(barContainer);
 

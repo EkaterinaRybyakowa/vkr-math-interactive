@@ -1,7 +1,7 @@
 # app.py
 from flask import Flask, render_template
 from config import Config
-from extensions import db, login_manager
+from extensions import db, login_manager, csrf
 from db_init import init_db
 
 
@@ -11,6 +11,7 @@ def create_app():
 
     db.init_app(app)
     login_manager.init_app(app)
+    csrf.init_app(app)
 
     # Импортируем модели
     from models import Teacher, Task, Template, ActivityLog
@@ -25,8 +26,6 @@ def create_app():
         raise RuntimeError("Не удалось инициализировать базу данных.")
 
     # === МАРШРУТЫ ===
-
-    # Временно: импортируем маршруты из отдельного файла (создадим ниже)
     from routes import register_routes
     register_routes(app)
 

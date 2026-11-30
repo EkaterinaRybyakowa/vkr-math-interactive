@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Редактирование задания</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); width: 100%; max-width: 500px; border: 1px solid #e2e8f0; }
+        h2 { margin-top: 0; color: #1e293b; }
+        label { display: block; margin-top: 15px; margin-bottom: 5px; font-size: 14px; color: #64748b; }
+        input, textarea { width: 100%; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; outline: none; box-sizing: border-box; font-family: inherit; }
+        input:focus, textarea:focus { border-color: #2563eb; }
+        .btn { width: 100%; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 20px; }
+        .btn:hover { background: #1d4ed8; }
+        .back-link { display: block; text-align: center; margin-top: 15px; color: #64748b; text-decoration: none; font-size: 14px; }
+        .back-link:hover { color: #1e293b; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Редактирование задания</h2>
+        <form method="POST">
+            <!-- CSRF-токен: обязательное поле для всех POST-форм -->
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label>Название</label>
+            <input type="text" name="title" value="{{ task.title }}" required>
+
+            <label>Описание</label>
+            <textarea name="description" rows="4">{{ task.description or '' }}</textarea>
+
+            <button type="submit" class="btn">Сохранить изменения</button>
+        </form>
+        <a href="{{ url_for('index') }}" class="back-link">← Вернуться в профиль</a>
+    </div>
+</body>
+</html>

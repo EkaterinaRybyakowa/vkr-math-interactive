@@ -1,0 +1,348 @@
+/* ============================================
+   РЕДАКТОР ЗАДАНИЙ — СТИЛИ
+   Холст вписывается в рабочую область автоматически
+   (размер сцены считает fitStageToWindow в 01-init.js),
+   фиксированных 1280×720 в CSS нет.
+   ============================================ */
+
+:root {
+    --primary-blue: #2563eb;
+    --bg-gray: #f1f5f9;
+    --card-white: #ffffff;
+    --text-dark: #1e293b;
+    --text-gray: #64748b;
+    --border-color: #e2e8f0;
+    --hover-bg: #f1f5f9;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+    background-color: var(--bg-gray);
+    color: var(--text-dark);
+    overflow: hidden;
+}
+
+/* === ВЕРХНЯЯ ПАНЕЛЬ === */
+.top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    background: var(--card-white);
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.presentation-name {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-dark);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 8px 12px;
+    flex: 1;
+    min-width: 0;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.presentation-name:hover { border-color: var(--border-color); }
+.presentation-name:focus { border-color: var(--primary-blue); }
+
+.top-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.btn {
+    padding: 10px 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--card-white);
+    color: var(--text-dark);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.btn:hover { background: var(--hover-bg); }
+
+.btn-save { background: #10b981; color: white; border-color: #10b981; }
+.btn-save:hover { background: #059669; border-color: #059669; }
+
+.btn-primary { background: var(--primary-blue); color: white; border-color: var(--primary-blue); }
+.btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+
+/* === РАБОЧАЯ ОБЛАСТЬ ===
+   Слева — узкая полоска-триггер слайдов, по наведению раскрывается
+   панель слайдов; в центре холст; справа панель инструментов */
+.workspace {
+    display: flex;
+    height: calc(100vh - 61px); /* высота минус верхняя панель */
+    overflow: hidden;
+}
+
+/* Полоска-триггер слайдов */
+.slides-trigger {
+    width: 12px;
+    background: #dbeafe;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s;
+}
+.slides-trigger:hover { background: #bfdbfe; }
+
+/* Панель слайдов: раскрывается при наведении на триггер
+   или на саму панель */
+.slides-panel {
+    width: 0;
+    padding: 0;
+    background: var(--card-white);
+    border-right: 1px solid var(--border-color);
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: width 0.25s ease, padding 0.25s ease;
+}
+
+.slides-trigger:hover + .slides-panel,
+.slides-panel:hover {
+    width: 210px;
+    padding: 15px;
+}
+
+.btn-new-slide {
+    width: 100%;
+    padding: 10px;
+    background: var(--primary-blue);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: 12px;
+    white-space: nowrap;
+}
+.btn-new-slide:hover { background: #1d4ed8; }
+
+.slide-thumbnails {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.slide-thumb {
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--hover-bg);
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+    text-align: center;
+}
+.slide-thumb.active {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: var(--primary-blue);
+    font-weight: 600;
+}
+
+/* === ОБЛАСТЬ ХОЛСТА === */
+.canvas-area {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    background: var(--bg-gray);
+}
+
+.canvas-wrapper {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#canvas-container {
+    /* Размер контейнеру задаёт Konva.Stage — жёстких размеров здесь нет */
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    border-radius: 4px;
+}
+
+/* === ПАНЕЛЬ ИНСТРУМЕНТОВ === */
+.tools-panel {
+    width: 280px;
+    flex-shrink: 0;
+    background: var(--card-white);
+    border-left: 1px solid var(--border-color);
+    overflow-y: auto;
+}
+
+.panel-content {
+    padding: 20px;
+}
+
+.tool-group { margin-bottom: 25px; }
+
+.tool-group h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-gray);
+    margin-bottom: 10px;
+}
+
+.tools-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.tools-grid-small {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.tools-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.tool-btn {
+    padding: 10px 8px;
+    background: var(--hover-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-dark);
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+}
+
+.tool-btn:hover {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: var(--primary-blue);
+}
+
+.tool-btn.btn-delete {
+    width: 100%;
+    background: #fef2f2;
+    color: #ef4444;
+    border-color: #fecaca;
+    font-weight: 600;
+}
+.tool-btn.btn-delete:hover {
+    background: #fee2e2;
+    border-color: #ef4444;
+}
+
+/* === ПАНЕЛЬ СВОЙСТВ === */
+.properties-panel {
+    margin-bottom: 25px;
+    padding: 15px;
+    background: var(--hover-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+
+.prop-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.prop-row:last-child { margin-bottom: 0; }
+
+.prop-row label {
+    font-size: 13px;
+    color: var(--text-gray);
+    flex-shrink: 0;
+}
+
+.prop-row input[type="number"],
+.prop-row input[type="text"] {
+    width: 70px;
+    padding: 6px 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    outline: none;
+    font-size: 13px;
+}
+
+.prop-row input[type="number"]:focus { border-color: var(--primary-blue); }
+
+.prop-row input[type="color"] {
+    width: 44px;
+    height: 32px;
+    padding: 2px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+/* === УВЕДОМЛЕНИЕ О СОХРАНЕНИИ === */
+.toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background: #10b981;
+    color: white;
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(10px);
+    transition: opacity 0.3s, visibility 0.3s, transform 0.3s;
+    z-index: 2000;
+    pointer-events: none;
+}
+
+.toast.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+/* === АДАПТИВНОСТЬ === */
+@media (max-width: 1100px) {
+    .tools-panel { width: 230px; }
+}
+
+@media (max-width: 800px) {
+    .tools-panel {
+        position: fixed;
+        top: 61px;
+        right: 0;
+        bottom: 0;
+        transform: translateX(100%);
+        transition: transform 0.25s ease;
+        box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08);
+        z-index: 100;
+    }
+    .tools-panel:hover { transform: translateX(0); }
+}

@@ -94,10 +94,10 @@ def register_routes(app):
             templates_query = templates_query.order_by(Template.created_at.asc())
         elif sort_by == 'title_asc':
             tasks_query = tasks_query.order_by(Task.title.asc())
-            templates_query = templates_query.order_by(Task.title.asc())
+            templates_query = templates_query.order_by(Template.title.asc())
         elif sort_by == 'title_desc':
             tasks_query = tasks_query.order_by(Task.title.desc())
-            templates_query = templates_query.order_by(Task.title.desc())
+            templates_query = templates_query.order_by(Template.title.desc())
 
         tasks = tasks_query.all()
         templates = templates_query.all()
@@ -274,9 +274,16 @@ def register_routes(app):
         if not task:
             flash('Задание не найдено.', 'error')
             return redirect(url_for('index'))
+
+        # Стартовый слайд: ?slide=N (с 1). Без параметра — с первого
+        start_slide = request.args.get('slide', default=None, type=int)
+        if start_slide is not None and (start_slide < 1 or start_slide > 50):
+            start_slide = None
+
         # Тот же шаблон редактора, но с флагом: панели не рендерятся,
         # холст разворачивается на весь экран как слайд
-        return render_template('editor.html', task=task, show_mode=True)
+        return render_template('editor.html', task=task, show_mode=True,
+                               start_slide=start_slide)
 
     # === СОХРАНЕНИЕ ХОЛСТА (AJAX) ===
     @app.route('/task/<int:task_id>/save-content', methods=['POST'])
@@ -300,15 +307,36 @@ def register_routes(app):
         # Валидация структуры сохраняемого контента
         if not isinstance(content, dict):
             return {"error": "Неверный формат данных"}, 400
-        if 'shapes' not in content or not isinstance(content['shapes'], list):
-            return {"error": "Отсутствует список фигур"}, 400
-        if len(content['shapes']) > 1000:
-            return {"error": "Слишком много фигур"}, 400
 
-        # Метка версии формата холста (16:9).
-        # Задания без этой метки при загрузке считаются старыми (800×600)
-        # и автоматически мигрируют — см. 01-init.js
+        # Старый однослайдовый формат (только shapes) нормализуем в новый:
+        # в базе всё хранится как список слайдов
+        if 'slides' not in content and 'shapes' in content:
+            content = {
+                'version': 2,
+                'current': 0,
+                'slides': [{'shapes': content['shapes'],
+                            'gridVisible': bool(content.get('gridVisible'))}]
+            }
+
+        if 'slides' not in content:
+            return {"error": "Отсутствует список слайдов"}, 400
+
+        slides = content['slides']
+        if not isinstance(slides, list) or not slides:
+            return {"error": "Неверный формат слайдов"}, 400
+        if len(slides) > 50:
+            return {"error": "Слишком много слайдов"}, 400
+
+        for slide in slides:
+            if not isinstance(slide, dict) or not isinstance(slide.get('shapes', []), list):
+                return {"error": "Неверный формат слайда"}, 400
+            if len(slide['shapes']) > 1000:
+                return {"error": "Слишком много фигур на слайде"}, 400
+
+        # Метка версии формата холста (16:9). Сервер — единственный источник
+        # версии: клиент её не отправляет (см. save.js).
         content['version'] = 2
+        content.setdefault('current', 0)
 
         task.content = content
         db.session.commit()

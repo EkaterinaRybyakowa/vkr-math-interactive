@@ -1,0 +1,120 @@
+/* show.css — режим показа: холст на весь экран, элементы управления.
+   Раскладка: кнопки сверху справа, панель рисования по центру внизу,
+   стрелки листания в правом нижнем углу, счётчик рядом с ними. */
+
+/* === БАЗА РЕЖИМА ПОКАЗА === */
+body.show-mode {
+    overflow: hidden;
+}
+body.show-mode .top-bar,
+body.show-mode .slides-trigger,
+body.show-mode .slides-panel,
+body.show-mode .tools-panel {
+    display: none !important;
+}
+
+/* Холст занимает всё окно */
+body.show-mode .canvas-area {
+    width: 100vw;
+    height: 100vh;
+    padding: 0;
+    margin: 0;
+}
+body.show-mode .canvas-wrapper {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+    background: #ffffff;
+}
+
+/* === КНОПКИ СВЕРХУ СПРАВА === */
+.show-top-buttons {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    gap: 10px;
+    z-index: 1000;
+}
+.show-top-btn {
+    background: rgba(255, 255, 255, 0.95);
+    color: #1e293b;
+    border: 1px solid #e2e8f0;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+.show-top-btn.danger {
+    color: #ef4444;
+    border-color: #fecaca;
+}
+
+/* === ПАНЕЛЬ РИСОВАНИЯ — ПО ЦЕНТРУ ВНИЗУ === */
+.show-draw-toolbar {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.95);
+    padding: 8px 14px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+}
+.show-draw-toolbar button {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+/* === СТРЕЛКИ ЛИСТАНИЯ — В ПРАВОМ НИЖНЕМ УГЛУ === */
+.show-nav-btn {
+    position: fixed;
+    bottom: 16px;
+    width: 48px;
+    height: 44px;
+    border: none;
+    border-radius: 10px;
+    background: rgba(30, 41, 59, 0.55);
+    color: #ffffff;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 900;
+    opacity: 0.35;
+    transition: opacity 0.2s, background 0.2s;
+}
+.show-nav-btn:hover {
+    opacity: 1;
+    background: rgba(30, 41, 59, 0.85);
+}
+/* «Назад» левее, «Вперёд» у самого края */
+.show-nav-btn.prev { right: 72px; }
+.show-nav-btn.next { right: 16px; }
+
+/* На крайних слайдах стрелка почти исчезает */
+.show-nav-btn:disabled {
+    opacity: 0.08;
+    cursor: default;
+}
+
+/* === СЧЁТЧИК СЛАЙДОВ — СЛЕВА ОТ СТРЕЛОК === */
+.show-slide-counter {
+    position: fixed;
+    bottom: 22px;
+    right: 132px;
+    background: rgba(30, 41, 59, 0.65);
+    color: #ffffff;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 14px;
+    z-index: 900;
+    pointer-events: none;
+}

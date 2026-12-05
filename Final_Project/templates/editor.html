@@ -5,169 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if show_mode %}Показ: {{ task.title }}{% else %}Редактор задания (Konva){% endif %}</title>
 
-    <!-- CSRF-токен для AJAX-запросов (читается в 05-save.js) -->
+    <!-- CSRF-токен для AJAX-запросов (читается в save.js) -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <!-- Подключаем Konva.js через CDN -->
     <script src="https://cdn.jsdelivr.net/npm/konva@9.3.6/konva.min.js" crossorigin="anonymous"></script>
 
+    <!-- Стили: общий каркас, затем редактор, затем (только в показе) режим показа -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/editor.css') }}">
-
-    <style>
-        /* === РЕДАКТОР: холст вписывается в рабочую область без прокруток === */
-        /* Реальный размер сцене задаёт fitStageToWindow в 01-init.js;
-           обёртка центрирует канву, а не прижимает её к углу */
-        .canvas-wrapper {
-            width: 100% !important;
-            max-width: 100% !important;
-            height: 100% !important;
-            max-height: 100% !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-        }
-
-        /* Обрезаем всё, что вылезает за область холста */
-        .canvas-area {
-            overflow: hidden !important;
-            min-width: 0;
-            min-height: 0;
-        }
-
-        /* ВНИМАНИЕ: размеров для canvas здесь намеренно НЕТ.
-           Konva сама управляет размером и inline-стилями канвы —
-           любое постороннее правило (например width: auto) ломает
-           совпадение координат мыши с картинкой: перетаскивание
-           промахивается, а изображение выглядит увеличенным вдвое. */
-
-        /* === РЕЖИМ ПОКАЗА === */
-        /* !important — намеренно: перебиваем раскладку из editor.css */
-
-        /* Тело фиксируем на весь экран: ни прокруток, ни отступов,
-           центрирование слайда считает от окна, а не от предков */
-        body.show-mode {
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%;
-            height: 100%;
-            margin: 0 !important;
-            padding: 0 !important;
-            overflow: hidden;
-            background: #0f172a !important;
-        }
-
-        body.show-mode .top-bar,
-        body.show-mode .tools-panel,
-        body.show-mode .slides-panel,
-        body.show-mode .slides-trigger { display: none !important; }
-
-        /* Рабочая область заливается тёмным фоном; снимаем с предков
-           позиционирование и трансформации, чтобы fixed-контейнер холста
-           привязывался к окну, а не к ним */
-        body.show-mode .workspace,
-        body.show-mode .canvas-area,
-        body.show-mode .canvas-wrapper {
-            position: static !important;
-            transform: none !important;
-            filter: none !important;
-            perspective: none !important;
-            background: #0f172a !important;
-            border: none !important;
-            box-shadow: none !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-
-        /* Контейнер холста: фиксирован к экрану и центрирован им самим —
-           editor.css больше не влияет на его положение */
-        body.show-mode #canvas-container {
-            position: fixed !important;
-            top: 50% !important;
-            left: 50% !important;
-            transform: translate(-50%, -50%) !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            line-height: 0;
-            z-index: 1;
-        }
-
-        /* Кнопка выхода в правом верхнем углу — в том же стиле, что и «Рисовать» */
-        .show-top-buttons {
-            position: fixed;
-            top: 16px;
-            right: 16px;
-            display: none;
-            gap: 8px;
-            z-index: 600;
-        }
-        body.show-mode .show-top-buttons { display: flex; }
-
-        .show-top-btn {
-            padding: 8px 16px;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            background: rgba(255, 255, 255, 0.95);
-            color: #1e293b;
-            font-weight: 600;
-            font-size: 14px;
-            cursor: pointer;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-        }
-        .show-top-btn:hover { background: #eff6ff; border-color: #bfdbfe; }
-        .show-top-btn.danger:hover { background: #fef2f2; border-color: #fecaca; }
-
-        /* Плавающая панель рисования: проявляется при наведении */
-        .show-draw-toolbar {
-            position: fixed;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            display: none;
-            align-items: center;
-            gap: 10px;
-            background: rgba(255, 255, 255, 0.95);
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 8px 14px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-            z-index: 500;
-            opacity: 0.35;
-            transition: opacity 0.25s;
-        }
-        body.show-mode .show-draw-toolbar { display: flex; }
-        body.show-mode .show-draw-toolbar:hover { opacity: 1; }
-
-        .show-draw-toolbar button {
-            padding: 8px 16px;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            background: #f1f5f9;
-            color: #1e293b;
-            font-weight: 600;
-            cursor: pointer;
-            font-size: 14px;
-        }
-        .show-draw-toolbar button.active {
-            background: #2563eb;
-            color: white;
-            border-color: #2563eb;
-        }
-        .show-draw-toolbar input[type="color"] {
-            width: 42px;
-            height: 34px;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            cursor: pointer;
-            padding: 2px;
-        }
-        .show-draw-toolbar select {
-            padding: 7px 6px;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            font-size: 13px;
-            cursor: pointer;
-        }
-    </style>
+    {% if show_mode %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/show.css') }}">
+    {% endif %}
 </head>
 <body class="{{ 'show-mode' if show_mode else '' }}">
 
@@ -177,7 +26,7 @@
         <div class="top-actions">
             <a href="{{ url_for('index') }}" class="btn">← Назад в профиль</a>
             <button class="btn btn-save" onclick="saveCanvas()">Сохранить</button>
-            <a href="{{ url_for('show_task', task_id=task.id) }}" class="btn btn-primary">Запуск (Показ)</a>
+            <button class="btn btn-primary" onclick="startShow()">Запуск (Показ)</button>
         </div>
     </header>
     {% endif %}
@@ -200,98 +49,45 @@
         {% if not show_mode %}
         <aside class="tools-panel">
             <div class="panel-content">
-                <!-- ПАНЕЛЬ СВОЙСТВ -->
-                <div id="propertiesPanel" class="properties-panel">
-                    <h3 style="margin: 0; margin-bottom: 5px;">Свойства объекта</h3>
-
-                    <div id="text-props" style="display: none;">
-                        <div class="prop-row">
-                            <label>Размер шрифта</label>
-                            <input type="number" id="propFontSize" value="20" min="10" max="100">
-                        </div>
-                        <div class="prop-row">
-                            <label>Цвет текста</label>
-                            <input type="color" id="propColor" value="#1e293b">
-                        </div>
-                        <div class="prop-row">
-                            <label>Ширина</label>
-                            <input type="number" id="propWidth" value="200" min="50" max="700">
-                        </div>
-                        <div class="prop-row">
-                            <label>Выравнивание</label>
-                            <select id="propAlign" style="padding: 4px; border-radius: 4px; border: 1px solid #e2e8f0;">
-                                <option value="left">Лево</option>
-                                <option value="center">Центр</option>
-                                <option value="right">Право</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div id="shape-props" style="display: none;">
-                        <div class="prop-row">
-                            <label>Заливка</label>
-                            <input type="color" id="propFill" value="#eff6ff">
-                        </div>
-                        <div class="prop-row">
-                            <label>Обводка</label>
-                            <input type="color" id="propStroke" value="#2563eb">
-                        </div>
-                    </div>
-
-                    <div id="cell-props" style="display: none;">
-                        <div class="prop-row">
-                            <label>Размер шрифта</label>
-                            <input type="number" id="cellFontSize" value="20" min="8" max="72">
-                        </div>
-                        <div class="prop-row">
-                            <label>Цвет текста</label>
-                            <input type="color" id="cellColor" value="#1e293b">
-                        </div>
-                        <div class="prop-row">
-                            <label>Жирный</label>
-                            <input type="checkbox" id="cellBold">
-                        </div>
-                        <div class="prop-row">
-                            <label>Курсив</label>
-                            <input type="checkbox" id="cellItalic">
-                        </div>
-                        <div class="prop-row">
-                            <label>Заливка ячейки</label>
-                            <input type="color" id="cellBg" value="#ffffff">
-                        </div>
-                        <div class="prop-row">
-                            <label>Без заливки</label>
-                            <input type="checkbox" id="cellNoBg">
-                        </div>
-                    </div>
-
-                    <button class="tool-btn btn-delete" onclick="deleteSelected()">Удалить объект</button>
+                <!-- ВКЛАДКИ ПАНЕЛИ -->
+                <div class="tools-tabs">
+                    <button class="tools-tab active" data-tab="tab-shapes">Фигуры</button>
+                    <button class="tools-tab" data-tab="tab-draw">Рисование</button>
+                    <button class="tools-tab" data-tab="tab-math">Математика</button>
+                    <button class="tools-tab" data-tab="tab-cards">Карточки</button>
+                    <button class="tools-tab" data-tab="tab-props">Свойства</button>
                 </div>
 
-                <!-- ИНСТРУМЕНТЫ -->
-                <div class="tool-group">
-                    <h3>Текст и фигуры</h3>
-                    <div class="tools-grid">
-                        <button class="tool-btn" onclick="addText()">Текст</button>
-                        <button class="tool-btn" onclick="addRect()">Прямоугольник</button>
-                        <button class="tool-btn" onclick="addCircle()">Круг</button>
-                        <button class="tool-btn" onclick="addLine()">Линия</button>
-                        <button class="tool-btn" onclick="addArrow()">Стрелка</button>
-                        <button class="tool-btn" onclick="addTriangle()">Треугольник</button>
-                        <button class="tool-btn" onclick="addRhombus()">Ромб</button>
-                        <button class="tool-btn" onclick="addCircleOutline()">Окружность</button>
+                <!-- ВКЛАДКА: ФИГУРЫ -->
+                <div id="tab-shapes" class="tool-tab active">
+                    <div class="tool-group">
+                        <h3>Текст и фигуры</h3>
+                        <div class="tools-grid">
+                            <button class="tool-btn" onclick="addText()">Текст</button>
+                            <button class="tool-btn" onclick="addRect()">Прямоугольник</button>
+                            <button class="tool-btn" onclick="addCircle()">Круг</button>
+                            <button class="tool-btn" onclick="addLine()">Линия</button>
+                            <button class="tool-btn" onclick="addArrow()">Стрелка</button>
+                            <button class="tool-btn" onclick="addTriangle()">Треугольник</button>
+                            <button class="tool-btn" onclick="addRhombus()">Ромб</button>
+                            <button class="tool-btn" onclick="addCircleOutline()">Окружность</button>
+                        </div>
                     </div>
                 </div>
 
-                <div class="tool-group">
-                    <h3>Рисование</h3>
-                    <div class="tools-grid">
-                        <button class="tool-btn" id="drawModeBtn" onclick="toggleDrawMode()">Рисовать</button>
+                <!-- ВКЛАДКА: РИСОВАНИЕ -->
+                <div id="tab-draw" class="tool-tab">
+                    <div class="tool-group">
+                        <h3>Рисование</h3>
+                        <div class="tools-grid">
+                            <button class="tool-btn" id="drawModeBtn" onclick="toggleDrawMode()">Рисовать</button>
+                            <button class="tool-btn" onclick="toggleGrid()">Клетки</button>
+                        </div>
                         <input type="color" id="drawColor" value="#1e293b"
                                style="width: 100%; height: 38px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer;"
                                title="Цвет линии">
                         <select id="drawWidth"
-                                style="padding: 8px 4px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 13px;">
+                                style="width: 100%; padding: 8px 4px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 13px;">
                             <option value="2">Тонкая</option>
                             <option value="4" selected>Средняя</option>
                             <option value="8">Толстая</option>
@@ -299,93 +95,171 @@
                     </div>
                 </div>
 
-                <div class="tool-group">
-                    <h3>Математика</h3>
-                    <div class="tools-grid">
-                        <button class="tool-btn" onclick="toggleGrid()">Клетки</button>
-                        <button class="tool-btn" onclick="showNumberLineModal()">Числовая прямая</button>
-                        <button class="tool-btn" onclick="addApple()">Яблоко 🍎</button>
-                        <button class="tool-btn" onclick="addStar()">Звезда ⭐</button>
+                <!-- ВКЛАДКА: МАТЕМАТИКА -->
+                <div id="tab-math" class="tool-tab">
+                    <div class="tool-group">
+                        <h3>Инструменты</h3>
+                        <div class="tools-grid">
+                            <button class="tool-btn" onclick="showNumberLineModal()">Числовая прямая</button>
+                            <button class="tool-btn" onclick="addApple()">Яблоко 🍎</button>
+                            <button class="tool-btn" onclick="addStar()">Звезда ⭐</button>
+                            <button class="tool-btn" onclick="showFractionModal()">Дробь / Число</button>
+                        </div>
+                    </div>
+
+                    <div class="tool-group">
+                        <h3>Знаки</h3>
+                        <div class="tools-grid-small">
+                            <button class="tool-btn" onclick="addMathSymbol('×')" style="font-size: 18px;">×</button>
+                            <button class="tool-btn" onclick="addMathSymbol('÷')" style="font-size: 18px;">÷</button>
+                            <button class="tool-btn" onclick="addMathSymbol('+')" style="font-size: 18px;">+</button>
+                            <button class="tool-btn" onclick="addMathSymbol('−')" style="font-size: 18px;">−</button>
+                            <button class="tool-btn" onclick="addMathSymbol('=')" style="font-size: 18px;">=</button>
+                            <button class="tool-btn" onclick="addMathSymbol('(')" style="font-size: 18px;">(</button>
+                            <button class="tool-btn" onclick="addMathSymbol(')')" style="font-size: 18px;">)</button>
+                        </div>
+                    </div>
+
+                    <div class="tool-group">
+                        <h3>Единицы длины</h3>
+                        <div class="tools-grid-small">
+                            <button class="tool-btn" onclick="addMathSymbol('мм')">мм</button>
+                            <button class="tool-btn" onclick="addMathSymbol('см')">см</button>
+                            <button class="tool-btn" onclick="addMathSymbol('дм')">дм</button>
+                            <button class="tool-btn" onclick="addMathSymbol('м')">м</button>
+                            <button class="tool-btn" onclick="addMathSymbol('км')">км</button>
+                        </div>
+                    </div>
+
+                    <div class="tool-group">
+                        <h3>Единицы массы</h3>
+                        <div class="tools-grid-4">
+                            <button class="tool-btn" onclick="addMathSymbol('г')">г</button>
+                            <button class="tool-btn" onclick="addMathSymbol('кг')">кг</button>
+                            <button class="tool-btn" onclick="addMathSymbol('ц')">ц</button>
+                            <button class="tool-btn" onclick="addMathSymbol('т')">т</button>
+                        </div>
+                    </div>
+
+                    <div class="tool-group">
+                        <h3>Единицы времени</h3>
+                        <div class="tools-grid-4">
+                            <button class="tool-btn" onclick="addMathSymbol('с')">с</button>
+                            <button class="tool-btn" onclick="addMathSymbol('мин')">мин</button>
+                            <button class="tool-btn" onclick="addMathSymbol('ч')">ч</button>
+                            <button class="tool-btn" onclick="addMathSymbol('сут')">сут</button>
+                        </div>
+                    </div>
+
+                    <div class="tool-group">
+                        <h3>Единицы вместимости</h3>
+                        <div class="tools-grid-4">
+                            <button class="tool-btn" onclick="addMathSymbol('мл')">мл</button>
+                            <button class="tool-btn" onclick="addMathSymbol('л')">л</button>
+                        </div>
                     </div>
                 </div>
 
-                <div class="tool-group">
-                    <h3>Единицы длины</h3>
-                    <div class="tools-grid-small">
-                        <button class="tool-btn" onclick="addMathSymbol('мм')">мм</button>
-                        <button class="tool-btn" onclick="addMathSymbol('см')">см</button>
-                        <button class="tool-btn" onclick="addMathSymbol('дм')">дм</button>
-                        <button class="tool-btn" onclick="addMathSymbol('м')">м</button>
-                        <button class="tool-btn" onclick="addMathSymbol('км')">км</button>
+                <!-- ВКЛАДКА: КАРТОЧКИ -->
+                <div id="tab-cards" class="tool-tab">
+                    <div class="tool-group">
+                        <h3>Карточки для доски</h3>
+                        <div class="tools-grid-small">
+                            <button class="tool-btn" onclick="addNumberCard(0)">0</button>
+                            <button class="tool-btn" onclick="addNumberCard(1)">1</button>
+                            <button class="tool-btn" onclick="addNumberCard(2)">2</button>
+                            <button class="tool-btn" onclick="addNumberCard(3)">3</button>
+                            <button class="tool-btn" onclick="addNumberCard(4)">4</button>
+                            <button class="tool-btn" onclick="addNumberCard(5)">5</button>
+                            <button class="tool-btn" onclick="addNumberCard(6)">6</button>
+                            <button class="tool-btn" onclick="addNumberCard(7)">7</button>
+                            <button class="tool-btn" onclick="addNumberCard(8)">8</button>
+                            <button class="tool-btn" onclick="addNumberCard(9)">9</button>
+                            <button class="tool-btn" onclick="showNumberCardModal()" style="grid-column: span 2;">Другое число</button>
+                        </div>
+                    </div>
+
+                    <div class="tool-group">
+                        <h3>Логика и информация</h3>
+                        <div class="tools-grid">
+                            <button class="tool-btn" onclick="showTableModal()" style="grid-column: span 2;">Таблица</button>
+                        </div>
                     </div>
                 </div>
 
-                <div class="tool-group">
-                    <h3>Единицы массы</h3>
-                    <div class="tools-grid-4">
-                        <button class="tool-btn" onclick="addMathSymbol('г')">г</button>
-                        <button class="tool-btn" onclick="addMathSymbol('кг')">кг</button>
-                        <button class="tool-btn" onclick="addMathSymbol('ц')">ц</button>
-                        <button class="tool-btn" onclick="addMathSymbol('т')">т</button>
+                <!-- ВКЛАДКА: СВОЙСТВА -->
+                <div id="tab-props" class="tool-tab">
+                    <div id="propertiesPanel" class="properties-panel">
+                        <h3 style="margin: 0; margin-bottom: 5px;">Свойства объекта</h3>
+
+                        <div id="text-props" style="display: none;">
+                            <div class="prop-row">
+                                <label>Размер шрифта</label>
+                                <input type="number" id="propFontSize" value="20" min="10" max="100">
+                            </div>
+                            <div class="prop-row">
+                                <label>Цвет текста</label>
+                                <input type="color" id="propColor" value="#1e293b">
+                            </div>
+                            <div class="prop-row">
+                                <label>Ширина</label>
+                                <input type="number" id="propWidth" value="200" min="50" max="700">
+                            </div>
+                            <div class="prop-row">
+                                <label>Выравнивание</label>
+                                <select id="propAlign" style="padding: 4px; border-radius: 4px; border: 1px solid #e2e8f0;">
+                                    <option value="left">Лево</option>
+                                    <option value="center">Центр</option>
+                                    <option value="right">Право</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="shape-props" style="display: none;">
+                            <div class="prop-row">
+                                <label>Заливка</label>
+                                <input type="color" id="propFill" value="#eff6ff">
+                            </div>
+                            <div class="prop-row">
+                                <label>Обводка</label>
+                                <input type="color" id="propStroke" value="#2563eb">
+                            </div>
+                        </div>
+
+                        <div id="cell-props" style="display: none;">
+                            <div class="prop-row">
+                                <label>Размер шрифта</label>
+                                <input type="number" id="cellFontSize" value="20" min="8" max="72">
+                            </div>
+                            <div class="prop-row">
+                                <label>Цвет текста</label>
+                                <input type="color" id="cellColor" value="#1e293b">
+                            </div>
+                            <div class="prop-row">
+                                <label>Жирный</label>
+                                <input type="checkbox" id="cellBold">
+                            </div>
+                            <div class="prop-row">
+                                <label>Курсив</label>
+                                <input type="checkbox" id="cellItalic">
+                            </div>
+                            <div class="prop-row">
+                                <label>Заливка ячейки</label>
+                                <input type="color" id="cellBg" value="#ffffff">
+                            </div>
+                            <div class="prop-row">
+                                <label>Без заливки</label>
+                                <input type="checkbox" id="cellNoBg">
+                            </div>
+                        </div>
+
+                        <p id="noSelectionHint" style="font-size: 13px; color: #64748b; margin: 4px 0;">Выберите объект на холсте, чтобы изменить его свойства.</p>
+
+                        <button class="tool-btn btn-delete" onclick="deleteSelected()">Удалить объект</button>
                     </div>
                 </div>
 
-                <div class="tool-group">
-                    <h3>Единицы времени</h3>
-                    <div class="tools-grid-4">
-                        <button class="tool-btn" onclick="addMathSymbol('с')">с</button>
-                        <button class="tool-btn" onclick="addMathSymbol('мин')">мин</button>
-                        <button class="tool-btn" onclick="addMathSymbol('ч')">ч</button>
-                        <button class="tool-btn" onclick="addMathSymbol('сут')">сут</button>
-                    </div>
-                </div>
-
-                <div class="tool-group">
-                    <h3>Единицы вместимости</h3>
-                    <div class="tools-grid-4">
-                        <button class="tool-btn" onclick="addMathSymbol('мл')">мл</button>
-                        <button class="tool-btn" onclick="addMathSymbol('л')">л</button>
-                    </div>
-                </div>
-
-                <div class="tool-group">
-                    <h3>Знаки и дроби</h3>
-                    <div class="tools-grid-small">
-                        <button class="tool-btn" onclick="addMathSymbol('×')" style="font-size: 18px;">×</button>
-                        <button class="tool-btn" onclick="addMathSymbol('÷')" style="font-size: 18px;">÷</button>
-                        <button class="tool-btn" onclick="addMathSymbol('+')" style="font-size: 18px;">+</button>
-                        <button class="tool-btn" onclick="addMathSymbol('−')" style="font-size: 18px;">−</button>
-                        <button class="tool-btn" onclick="addMathSymbol('=')" style="font-size: 18px;">=</button>
-                        <button class="tool-btn" onclick="addMathSymbol('(')" style="font-size: 18px;">(</button>
-                        <button class="tool-btn" onclick="addMathSymbol(')')" style="font-size: 18px;">)</button>
-                        <button class="tool-btn" onclick="showFractionModal()" style="grid-column: span 2;">Дробь / Число</button>
-                    </div>
-                </div>
-
-                <div class="tool-group">
-                    <h3>Карточки для доски</h3>
-                    <div class="tools-grid-small">
-                        <button class="tool-btn" onclick="addNumberCard(0)">0</button>
-                        <button class="tool-btn" onclick="addNumberCard(1)">1</button>
-                        <button class="tool-btn" onclick="addNumberCard(2)">2</button>
-                        <button class="tool-btn" onclick="addNumberCard(3)">3</button>
-                        <button class="tool-btn" onclick="addNumberCard(4)">4</button>
-                        <button class="tool-btn" onclick="addNumberCard(5)">5</button>
-                        <button class="tool-btn" onclick="addNumberCard(6)">6</button>
-                        <button class="tool-btn" onclick="addNumberCard(7)">7</button>
-                        <button class="tool-btn" onclick="addNumberCard(8)">8</button>
-                        <button class="tool-btn" onclick="addNumberCard(9)">9</button>
-                        <button class="tool-btn" onclick="showNumberCardModal()" style="grid-column: span 2;">Другое число</button>
-                    </div>
-                </div>
-
-                <div class="tool-group">
-                    <h3>Логика и информация</h3>
-                    <div class="tools-grid">
-                        <button class="tool-btn" onclick="showTableModal()" style="grid-column: span 2;">Таблица</button>
-                    </div>
-                </div>
-
+                <!-- Всегда видимый низ панели -->
                 <div style="margin-top: 10px; padding-top: 20px; border-top: 1px solid var(--border-color);">
                     <button class="tool-btn" onclick="clearCanvas()" style="background: #fef2f2; color: #ef4444; border-color: #fecaca; width: 100%; font-weight: bold;">Очистить всё</button>
                 </div>
@@ -397,9 +271,18 @@
     <!-- Элементы режима показа -->
     {% if show_mode %}
     <div class="show-top-buttons">
+        <button id="fullscreenBtn" class="show-top-btn" onclick="goFullscreen()">⛶ Во весь экран</button>
         <button class="show-top-btn danger" onclick="exitShow()">✕ Выйти в редактор</button>
     </div>
 
+    <!-- Стрелки листания слайдов (внизу справа) -->
+    <button id="prevSlideBtn" class="show-nav-btn prev" onclick="prevSlide()" title="Назад (стрелка влево)">‹</button>
+    <button id="nextSlideBtn" class="show-nav-btn next" onclick="nextSlide()" title="Вперёд (стрелка вправо)">›</button>
+
+    <!-- Счётчик слайдов (слева от стрелок) -->
+    <div id="slideCounter" class="show-slide-counter">1 / 1</div>
+
+    <!-- Панель рисования (по центру внизу) -->
     <div class="show-draw-toolbar">
         <button id="showDrawBtn" onclick="toggleDrawMode()">✏️ Рисовать</button>
         <input type="color" id="showDrawColor" value="#ef4444" title="Цвет линии">
@@ -413,6 +296,24 @@
 
     <div id="toast" class="toast">Сохранено!</div>
 
+    <!-- Модальное окно выбора стартового слайда показа -->
+    <div id="showStartModal" class="modal-overlay" style="display: none;">
+        <div class="modal-card">
+            <h3>С какого слайда начать показ?</h3>
+            <div class="modal-options">
+                <button class="modal-option" onclick="launchShow(1)">
+                    С первого слайда
+                    <span class="modal-option-hint">Презентация начнётся с начала</span>
+                </button>
+                <button class="modal-option" id="showStartCurrent" onclick="launchShowCurrent()">
+                    С текущего слайда
+                    <span class="modal-option-hint" id="showStartCurrentHint">Слайд 1</span>
+                </button>
+            </div>
+            <button class="modal-cancel" onclick="closeShowStartModal()">Отмена</button>
+        </div>
+    </div>
+
     <!-- Данные из Jinja для JS (обязательно ДО наших скриптов!) -->
     <script>
         window.TASK_ID = "{{ task.id }}";
@@ -420,41 +321,53 @@
         window.SAVED_CONTENT = {{ task.content | tojson if task.content else 'null' }};
         window.SHOW_MODE = {{ 'true' if show_mode else 'false' }};
         window.EDITOR_URL = "{{ url_for('editor', task_id=task.id) }}";
+        window.SHOW_URL = "{{ url_for('show_task', task_id=task.id) }}";
+        window.SHOW_START_SLIDE = {{ start_slide if start_slide is defined and start_slide is not none else 0 }};
     </script>
 
-    <script src="{{ url_for('static', filename='js/01-init.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/02-properties.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/03-tools.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/04-table.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/05-save.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/06-modals.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/07-draw.js') }}"></script>
+    <!-- Все скрипты грузим всегда: в показе они нужны для восстановления
+         содержимого слайда (фигуры, клетка, карточки и т.д.) -->
+    <script src="{{ url_for('static', filename='js/core.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/init.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/slides.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/properties.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/tools-figures.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/tools-cards.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/tools-images.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/table.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/save.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/modals.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/draw.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/grid.js') }}"></script>
+    {% if show_mode %}
+    <script src="{{ url_for('static', filename='js/show-mode.js') }}"></script>
+    {% endif %}
 
+    <!-- Переключение вкладок панели инструментов -->
     <script>
-        // === Управление режимом показа ===
-        function exitShow() {
-            if (document.fullscreenElement) {
-                document.exitFullscreen();
-            }
-            window.location.href = window.EDITOR_URL;
-        }
-
-        if (window.SHOW_MODE) {
-            // Esc — выход из показа в редактор
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') {
-                    exitShow();
-                }
+        (function () {
+            document.querySelectorAll('.tools-tab').forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    document.querySelectorAll('.tools-tab').forEach(function (t) { t.classList.remove('active'); });
+                    document.querySelectorAll('.tool-tab').forEach(function (t) { t.classList.remove('active'); });
+                    tab.classList.add('active');
+                    var panel = document.getElementById(tab.dataset.tab);
+                    if (panel) panel.classList.add('active');
+                });
             });
 
-            // Автопопытка развернуть на весь экран при открытии показа.
-            // Браузеры разрешают её, если переход случился по клику пользователя
-            // (нажатие «Запуск (Показ)» — это клик). Если браузер откажет,
-            // слайд всё равно займёт всё окно.
-            try {
-                document.documentElement.requestFullscreen().catch(function () {});
-            } catch (e) { /* фуллскрин недоступен — не критично */ }
-        }
+            // Когда объект выделяют на холсте, удобно сразу показывать вкладку свойств.
+            // Оборачиваем showProperties и showCellProperties из properties.js.
+            ['showProperties', 'showCellProperties'].forEach(function (fnName) {
+                var original = window[fnName];
+                if (typeof original !== 'function') return;
+                window[fnName] = function () {
+                    var propsTab = document.querySelector('.tools-tab[data-tab="tab-props"]');
+                    if (propsTab) propsTab.click();
+                    return original.apply(this, arguments);
+                };
+            });
+        })();
     </script>
 </body>
 </html>

@@ -1,348 +1,424 @@
 /* ============================================
    РЕДАКТОР ЗАДАНИЙ — СТИЛИ
-   Холст вписывается в рабочую область автоматически
-   (размер сцены считает fitStageToWindow в 01-init.js),
-   фиксированных 1280×720 в CSS нет.
+   Требует base.css (подключать ПЕРЕД этим файлом).
    ============================================ */
-
-:root {
-    --primary-blue: #2563eb;
-    --bg-gray: #f1f5f9;
-    --card-white: #ffffff;
-    --text-dark: #1e293b;
-    --text-gray: #64748b;
-    --border-color: #e2e8f0;
-    --hover-bg: #f1f5f9;
-}
-
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-}
-
-body {
-    background-color: var(--bg-gray);
-    color: var(--text-dark);
-    overflow: hidden;
-}
 
 /* === ВЕРХНЯЯ ПАНЕЛЬ === */
 .top-bar {
+    background: var(--card-white);
+    padding: 12px 24px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 15px;
-    background: var(--card-white);
-    padding: 12px 24px;
     border-bottom: 1px solid var(--border-color);
+    position: relative;
+    z-index: 100;
 }
 
 .presentation-name {
-    font-size: 20px;
-    font-weight: 600;
+    font-size: 18px;
+    font-weight: 700;
     color: var(--text-dark);
     border: 1px solid transparent;
     border-radius: 8px;
-    padding: 8px 12px;
-    flex: 1;
-    min-width: 0;
+    padding: 8px 10px;
+    width: 340px;
+    background: transparent;
     outline: none;
-    transition: border-color 0.2s;
+}
+.presentation-name:hover,
+.presentation-name:focus {
+    border-color: var(--border-color);
+    background: white;
 }
 
-.presentation-name:hover { border-color: var(--border-color); }
-.presentation-name:focus { border-color: var(--primary-blue); }
+.top-actions { display: flex; gap: 10px; }
 
-.top-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
-}
-
-.btn {
-    padding: 10px 18px;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background: var(--card-white);
-    color: var(--text-dark);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-block;
-    transition: all 0.2s;
-    white-space: nowrap;
-}
-
-.btn:hover { background: var(--hover-bg); }
-
-.btn-save { background: #10b981; color: white; border-color: #10b981; }
-.btn-save:hover { background: #059669; border-color: #059669; }
-
-.btn-primary { background: var(--primary-blue); color: white; border-color: var(--primary-blue); }
-.btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
-
-/* === РАБОЧАЯ ОБЛАСТЬ ===
-   Слева — узкая полоска-триггер слайдов, по наведению раскрывается
-   панель слайдов; в центре холст; справа панель инструментов */
+/* === РАБОЧАЯ ОБЛАСТЬ === */
 .workspace {
+    position: relative;
     display: flex;
-    height: calc(100vh - 61px); /* высота минус верхняя панель */
+    height: calc(100vh - 61px);
     overflow: hidden;
 }
 
-/* Полоска-триггер слайдов */
+/* --- Панель слайдов (слева, раскрывается при наведении) --- */
 .slides-trigger {
-    width: 12px;
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 10px;
     background: #dbeafe;
     cursor: pointer;
-    flex-shrink: 0;
-    transition: background 0.2s;
+    z-index: 50;
 }
-.slides-trigger:hover { background: #bfdbfe; }
 
-/* Панель слайдов: раскрывается при наведении на триггер
-   или на саму панель */
 .slides-panel {
-    width: 0;
-    padding: 0;
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 220px;
     background: var(--card-white);
     border-right: 1px solid var(--border-color);
-    overflow: hidden;
-    flex-shrink: 0;
-    transition: width 0.25s ease, padding 0.25s ease;
+    padding: 12px;
+    overflow-y: auto;
+    transform: translateX(-100%);
+    transition: transform 0.25s;
+    z-index: 60;
 }
 
+/* Панель открывается только от наведения на триггер (полоска слева)
+   или на саму панель. Наведение на холст её не трогает */
 .slides-trigger:hover + .slides-panel,
-.slides-panel:hover {
-    width: 210px;
-    padding: 15px;
+.slides-panel:hover { transform: translateX(0);
 }
 
 .btn-new-slide {
     width: 100%;
-    padding: 10px;
-    background: var(--primary-blue);
-    color: white;
-    border: none;
+    padding: 9px;
+    border: 1px dashed var(--primary-blue);
     border-radius: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    margin-bottom: 12px;
-    white-space: nowrap;
-}
-.btn-new-slide:hover { background: #1d4ed8; }
-
-.slide-thumbnails {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.slide-thumb {
-    padding: 12px;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background: var(--hover-bg);
-    font-size: 13px;
-    cursor: pointer;
-    white-space: nowrap;
-    text-align: center;
-}
-.slide-thumb.active {
     background: #eff6ff;
-    border-color: #bfdbfe;
     color: var(--primary-blue);
     font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
 }
+.btn-new-slide:hover { background: #dbeafe; }
 
-/* === ОБЛАСТЬ ХОЛСТА === */
+/* === ХОЛСТ === */
 .canvas-area {
     flex: 1;
+    position: relative;
+    overflow: hidden;
     min-width: 0;
     min-height: 0;
-    overflow: hidden;
-    display: flex;
-    background: var(--bg-gray);
 }
 
 .canvas-wrapper {
     width: 100%;
     height: 100%;
+    max-width: 100%;
+    max-height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-#canvas-container {
-    /* Размер контейнеру задаёт Konva.Stage — жёстких размеров здесь нет */
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-    border-radius: 4px;
-}
+/* ВНИМАНИЕ: размеров для canvas здесь намеренно НЕТ.
+   Konva сама управляет размером и inline-стилями канвы —
+   любое постороннее правило (например width: auto) ломает
+   совпадение координат мыши с картинкой: перетаскивание
+   промахивается, а изображение выглядит увеличенным вдвое. */
 
-/* === ПАНЕЛЬ ИНСТРУМЕНТОВ === */
+/* === ПАНЕЛЬ ИНСТРУМЕНТОВ (справа) === */
 .tools-panel {
-    width: 280px;
+    width: 300px;
     flex-shrink: 0;
     background: var(--card-white);
     border-left: 1px solid var(--border-color);
     overflow-y: auto;
 }
 
-.panel-content {
-    padding: 20px;
-}
+.panel-content { padding: 14px; }
 
-.tool-group { margin-bottom: 25px; }
-
-.tool-group h3 {
-    font-size: 13px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--text-gray);
-    margin-bottom: 10px;
-}
-
-.tools-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-}
-
-.tools-grid-small {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-}
-
-.tools-grid-4 {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-}
-
-.tool-btn {
-    padding: 10px 8px;
-    background: var(--hover-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-dark);
-    cursor: pointer;
-    transition: all 0.2s;
-    text-align: center;
-}
-
-.tool-btn:hover {
-    background: #eff6ff;
-    border-color: #bfdbfe;
-    color: var(--primary-blue);
-}
-
-.tool-btn.btn-delete {
-    width: 100%;
-    background: #fef2f2;
-    color: #ef4444;
-    border-color: #fecaca;
-    font-weight: 600;
-}
-.tool-btn.btn-delete:hover {
-    background: #fee2e2;
-    border-color: #ef4444;
-}
-
-/* === ПАНЕЛЬ СВОЙСТВ === */
+/* --- Свойства объекта --- */
 .properties-panel {
-    margin-bottom: 25px;
-    padding: 15px;
-    background: var(--hover-bg);
+    background: #f8fafc;
     border: 1px solid var(--border-color);
     border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 16px;
 }
 
-.prop-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
-}
-
-.prop-row:last-child { margin-bottom: 0; }
-
+.prop-row { margin-bottom: 10px; }
 .prop-row label {
-    font-size: 13px;
+    display: block;
+    font-size: 12px;
     color: var(--text-gray);
-    flex-shrink: 0;
+    margin-bottom: 4px;
 }
-
 .prop-row input[type="number"],
-.prop-row input[type="text"] {
-    width: 70px;
+.prop-row select {
+    width: 100%;
     padding: 6px 8px;
     border: 1px solid var(--border-color);
     border-radius: 6px;
     outline: none;
-    font-size: 13px;
+    font-family: inherit;
+    background: white;
+}
+.prop-row input[type="number"]:focus,
+.prop-row select:focus { border-color: var(--primary-blue); }
+.prop-row input[type="checkbox"] { cursor: pointer; }
+
+/* --- Группы инструментов --- */
+.tool-group { margin-bottom: 18px; }
+.tool-group h3 {
+    font-size: 14px;
+    color: var(--text-dark);
+    margin-bottom: 8px;
 }
 
-.prop-row input[type="number"]:focus { border-color: var(--primary-blue); }
+.tools-grid     { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.tools-grid-small { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tools-grid-4   { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 
-.prop-row input[type="color"] {
-    width: 44px;
-    height: 32px;
-    padding: 2px;
+.tool-btn {
+    padding: 9px 6px;
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    background: var(--card-white);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-dark);
     cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+}
+.tool-btn:hover {
+    background: var(--hover-bg);
+    border-color: #cbd5e1;
+}
+.tool-btn.active {
+    background: var(--primary-blue);
+    color: white;
+    border-color: var(--primary-blue);
 }
 
-/* === УВЕДОМЛЕНИЕ О СОХРАНЕНИИ === */
+.btn-delete {
+    background: #fef2f2;
+    color: #ef4444;
+    border-color: #fecaca;
+    width: 100%;
+    margin-top: 5px;
+}
+.btn-delete:hover { background: #fee2e2; }
+
+/* === ТОСТ «Сохранено!» === */
 .toast {
     position: fixed;
-    bottom: 30px;
-    right: 30px;
-    background: #10b981;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #1e293b;
     color: white;
-    padding: 12px 24px;
+    padding: 10px 22px;
     border-radius: 10px;
-    font-size: 14px;
     font-weight: 600;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    font-size: 14px;
     opacity: 0;
-    visibility: hidden;
-    transform: translateY(10px);
-    transition: opacity 0.3s, visibility 0.3s, transform 0.3s;
-    z-index: 2000;
+    transition: all 0.3s;
+    z-index: 1000;
     pointer-events: none;
 }
-
 .toast.show {
     opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
+    transform: translateX(-50%) translateY(0);
 }
 
-/* === АДАПТИВНОСТЬ === */
-@media (max-width: 1100px) {
-    .tools-panel { width: 230px; }
+/* === МОДАЛЬНОЕ ОКНО ВЫБОРА СТАРТОВОГО СЛАЙДА === */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+}
+.modal-card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 28px;
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+}
+.modal-card h3 {
+    margin: 0 0 18px;
+    font-size: 18px;
+    color: #1e293b;
+}
+.modal-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.modal-option {
+    text-align: left;
+    padding: 12px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+    cursor: pointer;
+    font-size: 15px;
+    color: #1e293b;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transition: border-color 0.15s, background 0.15s;
+}
+.modal-option:hover {
+    border-color: #2563eb;
+    background: #eff6ff;
+}
+.modal-option-hint {
+    font-size: 12px;
+    color: #64748b;
+}
+.modal-cancel {
+    margin-top: 16px;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #64748b;
+    cursor: pointer;
+    font-size: 14px;
+}
+.modal-cancel:hover {
+    background: #f1f5f9;
 }
 
-@media (max-width: 800px) {
-    .tools-panel {
-        position: fixed;
-        top: 61px;
-        right: 0;
-        bottom: 0;
-        transform: translateX(100%);
-        transition: transform 0.25s ease;
-        box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08);
-        z-index: 100;
-    }
-    .tools-panel:hover { transform: translateX(0); }
+/* === МИНИАТЮРЫ СЛАЙДОВ (превью, дублирование, drag & drop) === */
+.slide-thumbnails {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.slide-thumb {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    min-height: 40px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    background: #ffffff;
+    padding: 0;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.slide-thumb:hover {
+    border-color: #94a3b8;
+}
+.slide-thumb.active {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+}
+.slide-thumb-preview {
+    position: absolute;
+    inset: 0;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+}
+.slide-thumb-label {
+    position: absolute;
+    left: 4px;
+    bottom: 2px;
+    font-size: 10px;
+    line-height: 1.4;
+    color: #1e293b;
+    background: rgba(255, 255, 255, 0.85);
+    padding: 0 4px;
+    border-radius: 4px;
+    pointer-events: none;
+}
+.slide-thumb-dup {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #1e293b;
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+    opacity: 0;
+    transition: opacity 0.15s, background 0.15s;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.slide-thumb:hover .slide-thumb-dup {
+    opacity: 1;
+}
+.slide-thumb-dup:hover {
+    background: #eff6ff;
+    color: #2563eb;
+}
+/* Состояния перетаскивания */
+.slide-thumb.dragging {
+    opacity: 0.4;
+}
+.slide-thumb.drag-over {
+    border-color: #2563eb;
+    border-style: dashed;
+}
+
+/* Кнопка удаления на миниатюре — рядом с кнопкой дублирования */
+.slide-thumb-del {
+    position: absolute;
+    top: 3px;
+    right: 28px;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #ef4444;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+    opacity: 0;
+    transition: opacity 0.15s, background 0.15s;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.slide-thumb:hover .slide-thumb-del {
+    opacity: 1;
+}
+.slide-thumb-del:hover {
+    background: #fef2f2;
+}
+
+/* === ВКЛАДКИ ПАНЕЛИ ИНСТРУМЕНТОВ === */
+/* Фиксированная сетка 3×2: раскладка не зависит от того,
+   какая вкладка активна — ряды не перескакивают */
+.tools-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+.tools-tab {
+    padding: 7px 4px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #1e293b;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.tools-tab:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+}
+.tools-tab.active {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+}
+.tool-tab {
+    display: none;
+}
+.tool-tab.active {
+    display: block;
 }

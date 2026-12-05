@@ -1,4 +1,6 @@
 # app.py
+import os
+
 from flask import Flask, render_template
 from config import Config
 from extensions import db, login_manager, csrf
@@ -34,4 +36,8 @@ def create_app():
 
 if __name__ == '__main__':
     app = create_app()
-    app.run(debug=True, host='127.0.0.1', port=5000)
+    app.run(
+        debug=os.environ.get('FLASK_DEBUG', '1') == '1',
+        host='127.0.0.1',
+        port=int(os.environ.get('FLASK_PORT', '5000'))
+    )

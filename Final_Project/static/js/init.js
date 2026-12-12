@@ -28,51 +28,58 @@ function initKonva() {
             // Обработчик выделения — только для редактора
             stage.on('click tap', function (e) {
                 if (isDrawingMode) return;
-                let target = e.target;
-                const targetName = (target.name && target.name()) || '';
-                const isCell = (targetName === 'cell-text' || targetName === 'cell-bg');
+                var target = e.target;
 
-                if (!isCell && target.getParent() && target.getParent().getClassName() === 'Group') {
-                    target = target.getParent();
-                }
-
-                // Фон проверяем по id — его создаёт renderSlide в slides.js
+                // Пустое место, фон слайда, сетка — снять выделение
                 if (target === stage ||
                     (target.id && target.id() === 'bg') ||
-                    (target.getParent() && target.getParent().id() === 'grid-group')) {
+                    (target.getParent() && target.getParent().id && target.getParent().id() === 'grid-group')) {
                     transformer.nodes([]);
                     hideProperties();
                     layer.draw();
                     return;
                 }
 
-                if (isCell) {
+                // Ячейки таблицы — свойства ячейки, без трансформера
+                var targetName = (target.name && target.name()) || '';
+                if (targetName === 'cell-text' || targetName === 'cell-bg') {
                     transformer.nodes([]);
-                    let cellNode = target;
+                    var cellNode = null;
                     if (targetName === 'cell-bg') {
-                        const g = target.getParent();
-                        const ri = target.getAttr('rowIndex');
-                        const ci = target.getAttr('colIndex');
-                        cellNode = null;
-                        g.find('.cell-text').forEach(t => {
+                        var tg = target.getParent();
+                        var ri = target.getAttr('rowIndex');
+                        var ci = target.getAttr('colIndex');
+                        tg.find('.cell-text').forEach(function (t) {
                             if (t.getAttr('rowIndex') === ri && t.getAttr('colIndex') === ci) cellNode = t;
                         });
+                    } else {
+                        cellNode = target;
                     }
                     if (cellNode) showCellProperties(cellNode);
                     layer.draw();
                     return;
                 }
 
-                if (target.getClassName() === 'Group') {
-                    if (target.name() === 'fraction' || target.name() === 'table') {
-                        transformer.nodes([target]);
-                        showProperties(target);
-                    } else {
-                        transformer.nodes([]);
-                        hideProperties();
-                        target.draggable(true);
+                // Поднимаемся до ВЕРХНЕЙ группы: клик по рамке карточки или
+                // по линии прямой должен выделять весь составной объект.
+                // У верхнего узла родитель — слой, а не группа, поэтому
+                // цикл останавливается ровно на нужном уровне.
+                while (target.getParent() && target.getParent().getClassName() === 'Group') {
+                    target = target.getParent();
+                }
+
+                if (target.getClassName && target.getClassName() === 'Group') {
+                    if (target.name() === 'quiz-block') {
+                        // У блока теста свой обработчик в quiz.js
+                        // (с cancelBubble — сюда клик просто не доходит)
+                        return;
                     }
+                    // Любая составная группа: карточка, прямая, дробь,
+                    // таблица — выделяем целиком
+                    transformer.nodes([target]);
+                    showProperties(target);
                 } else {
+                    // Простая фигура или текст
                     transformer.nodes([target]);
                     showProperties(target);
                 }

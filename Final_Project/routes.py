@@ -1,9 +1,10 @@
 # routes.py
-from flask import render_template, request, redirect, url_for, flash
+from flask import render_template, request, redirect, url_for, flash, jsonify
 from flask_login import login_user, logout_user, login_required, current_user
 from extensions import db
 from models import Teacher, Task, Template, ActivityLog
 from datetime import datetime, timedelta
+import json
 
 MONTH_NAMES = ['янв', 'фев', 'мар', 'апр', 'май', 'июн',
                'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
@@ -68,6 +69,28 @@ def _collect_activity(teacher_id):
         activity[key] = {'labels': labels, 'values': values}
 
     return activity
+
+
+def _strip_quiz_answers(content):
+    """Убирает правильные ответы из блоков теста (correctIndex и
+    correctAnswers). Вызывается перед отдачей контента в режим показа,
+    чтобы правильный ответ нельзя было подсмотреть в исходном коде
+    страницы. Изменяет только копию данных в памяти запроса — база
+    не трогается."""
+    try:
+        data = json.loads(content) if isinstance(content, str) else content
+    except (ValueError, TypeError):
+        return content
+    if not isinstance(data, dict):
+        return content
+    for slide in data.get('slides', []):
+        if not isinstance(slide, dict):
+            continue
+        for shape in slide.get('shapes', []):
+            if isinstance(shape, dict) and shape.get('type') == 'quiz':
+                shape.pop('correctIndex', None)
+                shape.pop('correctAnswers', None)
+    return data
 
 
 def register_routes(app):
@@ -280,10 +303,85 @@ def register_routes(app):
         if start_slide is not None and (start_slide < 1 or start_slide > 50):
             start_slide = None
 
+        # Убираем правильные ответы из контента: в показе они не нужны,
+        # проверка идёт на сервере через /check. task.content —
+        # простой dict, изменение не попадёт в базу без commit.
+        task.content = _strip_quiz_answers(task.content)
+
         # Тот же шаблон редактора, но с флагом: панели не рендерятся,
         # холст разворачивается на весь экран как слайд
         return render_template('editor.html', task=task, show_mode=True,
                                start_slide=start_slide)
+
+    # === ПРОВЕРКА ОТВЕТА ТЕСТА (серверная проверка) ===
+    # Один маршрут, один декоратор: два @app.route на одной функции
+    # регистрируют два эндпоинта с одинаковым именем — Flask падает
+    # с AssertionError на старте.
+    @app.route('/task/<int:task_id>/check', methods=['POST'])
+    @login_required
+    def check_answer(task_id):
+        task = Task.query.get_or_404(task_id)
+        data = request.get_json(silent=True) or {}
+        try:
+            slide = int(data.get('slide', 0))
+            quiz_id = str(data.get('quiz_id', ''))
+        except (TypeError, ValueError):
+            return jsonify(error='bad request'), 400
+
+        raw = data.get('option', None)
+        # content может быть dict (JSON-колонка SQLAlchemy) или строкой —
+        # обрабатываем оба случая
+        if isinstance(task.content, dict):
+            content = task.content
+        else:
+            try:
+                content = json.loads(task.content) if task.content else {}
+            except (TypeError, ValueError):
+                return jsonify(error='bad content'), 500
+
+        slides = content.get('slides', [])
+        if slide < 0 or slide >= len(slides):
+            return jsonify(error='bad slide'), 400
+
+        for shape in slides[slide].get('shapes', []):
+            if not isinstance(shape, dict) or shape.get('type') != 'quiz':
+                continue
+            if str(shape.get('quizId')) != quiz_id:
+                continue
+
+            show_correct = bool(shape.get('showCorrect'))
+
+            if shape.get('multi'):
+                # Множественный выбор: точное совпадение набора
+                try:
+                    correct = sorted(set(int(i) for i in shape.get('correctAnswers', []) or []))
+                except (TypeError, ValueError):
+                    correct = []
+                if not correct:
+                    correct = [int(shape.get('correctIndex', 0))]
+
+                if not isinstance(raw, list):
+                    return jsonify(correct=False,
+                                   correct_answers=correct if show_correct else None)
+                try:
+                    selected = sorted(set(int(i) for i in raw))
+                except (TypeError, ValueError):
+                    return jsonify(correct=False,
+                                   correct_answers=correct if show_correct else None)
+
+                return jsonify(correct=(selected == correct),
+                               correct_answers=correct if show_correct else None)
+
+            # Одиночный выбор
+            idx = int(shape.get('correctIndex', 0))
+            try:
+                sel = int(raw)
+            except (TypeError, ValueError):
+                return jsonify(correct=False, correct_index=idx if show_correct else None)
+            return jsonify(correct=(sel == idx),
+                           correct_index=idx if show_correct else None)
+
+        return jsonify(error='quiz not found'), 404
 
     # === СОХРАНЕНИЕ ХОЛСТА (AJAX) ===
     @app.route('/task/<int:task_id>/save-content', methods=['POST'])

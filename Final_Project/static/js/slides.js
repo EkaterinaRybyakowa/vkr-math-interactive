@@ -1,45 +1,57 @@
-// slides.js — многослайдовость: нормализация данных, ленивая отрисовка
-// слайдов, переключение, миниатюры с превью, дублирование, перестановка
-// и удаление слайдов.
+// slides.js — многослайдовость: типы слайдов (теория/тест), ленивая
+// отрисовка, миниатюры с превью, дублирование, перестановка, удаление,
+// окно выбора типа при создании (в том числе для первого слайда).
+// Восстановление фигур: блок теста подгоняется под слайд, карточки
+// и числовая прямая возвращают свой сохранённый масштаб.
 'use strict';
 
 const MAX_SLIDES = 50;
 
-// Кэш миниатюр (dataURL). Отдельно от slidesData — чтобы не попадало
-// в сохранение на сервер.
 var thumbCache = [];
 var dragSrcIndex = null;
 
-// Размер миниатюры и масштаб к основному холсту (16:9)
 var PREVIEW_W = 128;
 var PREVIEW_H = 72;
 var PREVIEW_K = PREVIEW_W / BASE_W;
 
+// Применяет сохранённый масштаб к восстановленному объекту
+function applySavedScale(node, shapeData) {
+    if (shapeData.scaleX) node.scaleX(shapeData.scaleX);
+    if (shapeData.scaleY) node.scaleY(shapeData.scaleY);
+}
+
 function normalizeSlides(content) {
     if (!content || typeof content !== 'object') {
-        return { slides: [{ shapes: [], gridVisible: false }], current: 0 };
+        return { slides: [{ shapes: [], gridVisible: false, type: 'normal' }], current: 0 };
     }
     if (Array.isArray(content.slides) && content.slides.length) {
         const slides = content.slides.map(s => ({
             shapes: Array.isArray(s.shapes) ? s.shapes : [],
-            gridVisible: !!s.gridVisible
+            gridVisible: !!s.gridVisible,
+            type: s.type === 'test' ? 'test' : 'normal'
         }));
         let current = typeof content.current === 'number' ? content.current : 0;
         if (current < 0 || current >= slides.length) current = 0;
         return { slides: slides, current: current };
     }
     // Старый однослайдовый формат (миграция 800×600 уже применена в core.js)
-    return { slides: [{ shapes: content.shapes || [], gridVisible: !!content.gridVisible }], current: 0 };
+    return { slides: [{ shapes: content.shapes || [], gridVisible: !!content.gridVisible, type: 'normal' }], current: 0 };
 }
 
-// Восстановление фигур из данных. Предполагает, что глобальный layer
-// уже указывает на targetLayer (это делает renderSlide).
 function restoreShapes(shapes, targetLayer) {
     shapes.forEach(function (shapeData) {
         let shape;
 
-        if (shapeData.type === 'number-line') {
-            createCustomNumberLine(shapeData.start, shapeData.end, shapeData.x, shapeData.y);
+        if (shapeData.type === 'quiz') {
+            var quizGroup = createQuizBlock(shapeData);
+            targetLayer.add(quizGroup);
+            // Гарантия: даже если блок сохранён увеличенным (растянут
+            // вручную в старой версии редактора) — вписываем в слайд
+            fitQuizToCanvas(quizGroup);
+            return;
+        } else if (shapeData.type === 'number-line') {
+            var nl = createCustomNumberLine(shapeData.start, shapeData.end, shapeData.x, shapeData.y);
+            if (nl) applySavedScale(nl, shapeData);
             return;
         } else if (shapeData.type === 'image') {
             const w = shapeData.width || 128;
@@ -48,7 +60,8 @@ function restoreShapes(shapes, targetLayer) {
             else if (shapeData.imageName === 'star') addStar(shapeData.x, shapeData.y, w, h, shapeData.rotation || 0);
             return;
         } else if (shapeData.type === 'number-card') {
-            addNumberCard(shapeData.number, shapeData.x, shapeData.y);
+            var nc = addNumberCard(shapeData.number, shapeData.x, shapeData.y);
+            if (nc) applySavedScale(nc, shapeData);
             return;
         } else if (shapeData.type === 'math-symbol') {
             var textNode = new Konva.Text({
@@ -89,14 +102,13 @@ function restoreShapes(shapes, targetLayer) {
         }
 
         if (shape) {
-            shape.draggable(!SHOW_MODE); // в показе фигуры неподвижны
+            shape.draggable(!SHOW_MODE);
             shape.scaleX(1); shape.scaleY(1);
             targetLayer.add(shape);
         }
     });
 }
 
-// Слой слайда создаётся лениво — при первом показе.
 function renderSlide(index) {
     if (slideLayers[index]) return slideLayers[index];
 
@@ -106,15 +118,12 @@ function renderSlide(index) {
     l.add(new Konva.Rect({ x: 0, y: 0, width: BASE_W, height: BASE_H, fill: '#ffffff', id: 'bg' }));
     slideLayers[index] = l;
 
-    // Подменяем глобальный layer на слой слайда — все конструкторы
-    // (числовая прямая, дробь, таблица, карточки) пишут именно в него
     var prevLayer = layer;
     layer = l;
     restoreShapes(slide.shapes || [], l);
     if (slide.gridVisible) drawGrid(l);
     layer = prevLayer;
 
-    // В режиме показа всё содержимое застывает
     if (SHOW_MODE) {
         l.getChildren().forEach(function (node) {
             if (node.id() !== 'bg' && node.id() !== 'grid-group') node.draggable(false);
@@ -126,9 +135,6 @@ function renderSlide(index) {
 
 // === МИНИАТЮРЫ ===
 
-// Отрисовка одной фигуры в миниатюре (масштаб k = PREVIEW_K).
-// Сложные объекты (прямая, дробь, таблица, карточки, картинки) рисуем
-// упрощённо — для миниатюры этого достаточно.
 function drawPreviewShape(d, l) {
     var k = PREVIEW_K;
     var x = (d.x || 0) * k;
@@ -138,6 +144,42 @@ function drawPreviewShape(d, l) {
     };
 
     switch (d.type) {
+        case 'quiz': {
+            // Блок теста: рамка, строка вопроса, полоски вариантов
+            var qCount = Math.min(6, parseInt(d.optionsCount, 10) || 4);
+            l.add(new Konva.Rect({
+                x: x, y: y, width: 440 * k, height: 280 * k,
+                fill: d.style && d.style.bgColor ? d.style.bgColor : '#ffffff',
+                stroke: (d.style && d.style.noBorder) ? null : '#334155',
+                strokeWidth: 1.5 * k,
+                cornerRadius: 8 * k
+            }));
+            l.add(new Konva.Text({
+                x: x + 10 * k, y: y + 8 * k, width: 420 * k,
+                text: (d.question || 'Вопрос').slice(0, 40),
+                fontSize: 12 * k,
+                fill: (d.style && d.style.questionColor) || '#1e293b'
+            }));
+            for (var qi = 0; qi < qCount; qi++) {
+                l.add(new Konva.Rect({
+                    x: x + 10 * k, y: y + (44 + qi * 52) * k,
+                    width: 420 * k, height: 40 * k,
+                    fill: '#f1f5f9', stroke: '#cbd5e1',
+                    strokeWidth: 1 * k, cornerRadius: 5 * k
+                }));
+            }
+            // Зелёные точки у правильных вариантов (одна или несколько)
+            var ca = Array.isArray(d.correctAnswers) && d.correctAnswers.length
+                ? d.correctAnswers : [typeof d.correctIndex === 'number' ? d.correctIndex : 0];
+            ca.forEach(function (ci) {
+                l.add(new Konva.Circle({
+                    x: x + 430 * k,
+                    y: y + (44 + ci * 52 + 20) * k,
+                    radius: 6 * k, fill: '#22c55e'
+                }));
+            });
+            break;
+        }
         case 'rect':
             l.add(new Konva.Rect({
                 x: x, y: y,
@@ -233,15 +275,15 @@ function drawPreviewShape(d, l) {
                 cornerRadius: 4 * k
             }));
             break;
-        case 'table':
+        case 'table': {
             var tw = (d.cols || 3) * 80, th = (d.rows || 3) * 40;
             l.add(new Konva.Rect({
                 x: x, y: y, width: tw * k, height: th * k,
                 fill: '#ffffff', stroke: '#334155', strokeWidth: 1.5 * k
             }));
-            for (var ci = 1; ci < (d.cols || 3); ci++) {
+            for (var ci2 = 1; ci2 < (d.cols || 3); ci2++) {
                 l.add(new Konva.Line({
-                    points: [x + ci * 80 * k, y, x + ci * 80 * k, y + th * k],
+                    points: [x + ci2 * 80 * k, y, x + ci2 * 80 * k, y + th * k],
                     stroke: '#cbd5e1', strokeWidth: 1 * k
                 }));
             }
@@ -252,10 +294,10 @@ function drawPreviewShape(d, l) {
                 }));
             }
             break;
+        }
     }
 }
 
-// Упрощённое превью слайда на временном офскрин-стадии
 function buildPreview(shapes, gridOn) {
     var tempDiv = document.createElement('div');
     tempDiv.style.cssText = 'position:absolute;left:-9999px;top:0;';
@@ -267,7 +309,6 @@ function buildPreview(shapes, gridOn) {
     l.add(new Konva.Rect({ x: 0, y: 0, width: PREVIEW_W, height: PREVIEW_H, fill: '#ffffff' }));
 
     if (gridOn) {
-        // Клетки крупнее реальных — иначе в 128px сетка слилась бы в серость
         var g = new Konva.Group();
         for (var i = 0; i <= BASE_W; i += 80) {
             g.add(new Konva.Line({ points: [i * PREVIEW_K, 0, i * PREVIEW_K, PREVIEW_H], stroke: '#e2e8f0', strokeWidth: 0.5, listening: false }));
@@ -299,8 +340,6 @@ function renderThumbnails() {
         div.className = 'slide-thumb' + (i === currentSlideIndex ? ' active' : '');
         div.draggable = true;
 
-        // Картинка миниатюры: текущий слайд — точный снимок слоя,
-        // остальные — упрощённое превью (кэшируется)
         var preview = document.createElement('div');
         preview.className = 'slide-thumb-preview';
         var url = thumbCache[i];
@@ -317,10 +356,9 @@ function renderThumbnails() {
 
         var label = document.createElement('span');
         label.className = 'slide-thumb-label';
-        label.textContent = 'Слайд ' + (i + 1);
+        label.textContent = 'Слайд ' + (i + 1) + (s.type === 'test' ? ' · тест' : '');
         div.appendChild(label);
 
-        // Кнопка дублирования — видна при наведении на миниатюру
         var dup = document.createElement('button');
         dup.className = 'slide-thumb-dup';
         dup.textContent = '⧉';
@@ -331,7 +369,6 @@ function renderThumbnails() {
         });
         div.appendChild(dup);
 
-        // Кнопка удаления — видна при наведении на миниатюру
         var del = document.createElement('button');
         del.className = 'slide-thumb-del';
         del.textContent = '✕';
@@ -344,7 +381,6 @@ function renderThumbnails() {
 
         div.addEventListener('click', function () { if (!SHOW_MODE) showSlide(i); });
 
-        // Перетаскивание миниатюр (drag & drop)
         div.addEventListener('dragstart', function (e) {
             dragSrcIndex = i;
             e.dataTransfer.effectAllowed = 'move';
@@ -376,10 +412,8 @@ function renderThumbnails() {
 
 // === ДУБЛИРОВАНИЕ, ПЕРЕСТАНОВКА, УДАЛЕНИЕ ===
 
-// Общий сброс отрисованных слоёв: индексы сместились, поэтому старые
-// слои больше не соответствуют данным. Пересоздаются лениво при показе.
 function resetSlideLayers() {
-    if (transformer && transformer.getLayer()) transformer.remove(); // спасаем трансформер
+    if (transformer && transformer.getLayer()) transformer.remove();
     slideLayers.forEach(function (l) {
         if (l) l.destroy();
     });
@@ -396,7 +430,7 @@ function duplicateSlide(index) {
     slidesData.splice(index + 1, 0, copy);
 
     resetSlideLayers();
-    showSlide(index + 1); // после оригинала открываем копию
+    showSlide(index + 1);
 }
 
 function moveSlide(from, to) {
@@ -409,7 +443,7 @@ function moveSlide(from, to) {
 
     resetSlideLayers();
     currentSlideIndex = to;
-    showSlide(to); // тот же слайд остаётся открытым на новом месте
+    showSlide(to);
 }
 
 function deleteSlide(index) {
@@ -418,9 +452,8 @@ function deleteSlide(index) {
 
     var shapes = slidesData[index].shapes || [];
 
-    // Последний слайд удалить нельзя — вместо этого очищаем его
     if (slidesData.length === 1) {
-        if (shapes.length === 0) return; // удалять нечего
+        if (shapes.length === 0) return;
         if (confirm('Это последний слайд. Очистить его содержимое?')) {
             if (index === currentSlideIndex && layer) {
                 layer.getChildren().slice().forEach(function (node) {
@@ -438,7 +471,6 @@ function deleteSlide(index) {
         return;
     }
 
-    // Непустой слайд — только с подтверждением
     if (shapes.length > 0) {
         var noun = shapes.length === 1 ? 'объект' :
                    (shapes.length < 5 ? 'объекта' : 'объектов');
@@ -451,15 +483,12 @@ function deleteSlide(index) {
     slidesData.splice(index, 1);
 
     resetSlideLayers();
-    // Открываем слайд, вставший на место удалённого; если удалили
-    // последний — предыдущий
     showSlide(index < slidesData.length ? index : slidesData.length - 1);
 }
 
 function showSlide(index) {
     if (!slidesData || index < 0 || index >= slidesData.length) return;
 
-    // Фиксируем состояние уходящего слайда (включая несохранённые правки)
     var oldLayer = slideLayers[currentSlideIndex];
     if (oldLayer && currentSlideIndex !== index) {
         slidesData[currentSlideIndex].shapes = collectShapesFromLayer(oldLayer);
@@ -468,11 +497,9 @@ function showSlide(index) {
     }
 
     currentSlideIndex = index;
-    // Если слой слайда ещё не создан — создаём на месте
     var l = renderSlide(index);
     l.visible(true);
 
-    // Синхронизируем глобальные переменные клеток под этот слайд
     gridVisible = slidesData[index].gridVisible;
     gridShape = l.findOne('#grid-group') || null;
 
@@ -488,16 +515,47 @@ function showSlide(index) {
     fitStageToWindow();
 }
 
-function addSlide() {
+// === СОЗДАНИЕ СЛАЙДОВ (с выбором типа) ===
+
+// Флаг: сейчас выбирается тип ПЕРВОГО слайда нового задания
+var pickingFirstSlideType = false;
+
+function showNewSlideModal(isFirst) {
+    if (SHOW_MODE) return;
+    pickingFirstSlideType = !!isFirst;
+    var m = document.getElementById('newSlideModal');
+    if (m) m.style.display = 'flex';
+}
+
+function closeNewSlideModal() {
+    pickingFirstSlideType = false;
+    var m = document.getElementById('newSlideModal');
+    if (m) m.style.display = 'none';
+}
+
+function createNewSlide(type) {
+    if (pickingFirstSlideType) {
+        // Первому слайду нового задания присваиваем выбранный тип
+        pickingFirstSlideType = false;
+        closeNewSlideModal();
+        slidesData[0].type = type;
+        thumbCache = [];
+        renderThumbnails();
+        return;
+    }
+    closeNewSlideModal();
+    addSlide(type);
+}
+
+function addSlide(type) {
     if (SHOW_MODE) return;
     if (!slidesData) return;
     if (slidesData.length >= MAX_SLIDES) { alert('Максимум 50 слайдов.'); return; }
 
-    // Зафиксировать текущий слайд перед уходом
     slidesData[currentSlideIndex].shapes = collectShapesFromLayer(layer);
     slidesData[currentSlideIndex].gridVisible = !!gridShape;
 
-    slidesData.push({ shapes: [], gridVisible: false });
+    slidesData.push({ shapes: [], gridVisible: false, type: type || 'normal' });
     showSlide(slidesData.length - 1);
 }
 
@@ -505,11 +563,18 @@ function initSlides() {
     var norm = normalizeSlides(migrateContent(SAVED_CONTENT));
     slidesData = norm.slides;
 
-    // Ленивый старт: отрисовываем только активный слайд
     showSlide(norm.current);
 
     if (!SHOW_MODE) {
         var btn = document.querySelector('.btn-new-slide');
-        if (btn) btn.addEventListener('click', addSlide);
+        if (btn) btn.addEventListener('click', function () { showNewSlideModal(false); });
+
+        // Новое задание: контента ещё нет — предлагаем выбрать тип первого слайда
+        var raw = SAVED_CONTENT;
+        var isNewTask = !raw ||
+            (typeof raw === 'object' && !Array.isArray(raw.slides));
+        if (isNewTask) {
+            showNewSlideModal(true);
+        }
     }
 }

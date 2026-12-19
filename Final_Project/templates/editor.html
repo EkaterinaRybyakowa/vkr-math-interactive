@@ -11,9 +11,12 @@
     <!-- Подключаем Konva.js через CDN -->
     <script src="https://cdn.jsdelivr.net/npm/konva@9.3.6/konva.min.js" crossorigin="anonymous"></script>
 
-    <!-- Стили: общий каркас, затем редактор, затем (только в показе) режим показа -->
+    <!-- Стили: общий каркас, затем редактор, затем тёмная тема
+         (подключена последней, чтобы перекрывать светлые правила),
+         затем (только в показе) режим показа -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/editor.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark.css') }}">
     {% if show_mode %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/show.css') }}">
     {% endif %}
@@ -196,8 +199,32 @@
                             <button class="tool-btn" id="addQuestionBtn" style="grid-column: span 2;">Добавить вопрос</button>
                         </div>
                         <p style="font-size: 12px; color: #64748b; margin: 8px 0 0;">
-                            Вопросы добавляются на слайды типа «Тест».
-                            Создайте такой слайд кнопкой «+ Новый слайд».
+                            Вопросы можно добавить на любой слайд кнопкой «Добавить вопрос».
+                        </p>
+                    </div>
+
+                    <!-- ВКЛАДКА: ИНТЕРАКТИВ — ПЕРЕТАСКИВАНИЕ -->
+                    <div class="tool-group">
+                        <h3>Перетаскивание</h3>
+                        <div class="tools-grid">
+                            <button class="tool-btn" id="addDropZoneBtn" style="grid-column: span 2;">Зона ответа</button>
+                        </div>
+                        <p style="font-size: 12px; color: #64748b; margin: 8px 0 0;">
+                            Добавьте зоны ответа и карточки с числами. В режиме показа
+                            ученик перетащит карточку в зону — совпадение проверится автоматически.
+                        </p>
+                    </div>
+
+                    <!-- ВКЛАДКА: ИНТЕРАКТИВ — КАРТИНКИ -->
+                    <div class="tool-group">
+                        <h3>Картинки</h3>
+                        <div class="tools-grid">
+                            <button class="tool-btn" id="uploadImageBtn" style="grid-column: span 2;">Загрузить картинку</button>
+                        </div>
+                        <input type="file" id="imageUpload" accept="image/png,image/jpeg,image/jpg,image/gif,image/webp" style="display: none;">
+                        <p style="font-size: 12px; color: #64748b; margin: 8px 0 0;">
+                            PNG, JPG, GIF, WEBP до 2 МБ. Чтобы картинка участвовала
+                            в перетаскивании, включите галочку в её свойствах.
                         </p>
                     </div>
                 </div>
@@ -227,6 +254,14 @@
                                     <option value="center">Центр</option>
                                     <option value="right">Право</option>
                                 </select>
+                            </div>
+                            <div class="prop-row">
+                                <label>Жирный</label>
+                                <input type="checkbox" id="propBold">
+                            </div>
+                            <div class="prop-row">
+                                <label>Курсив</label>
+                                <input type="checkbox" id="propItalic">
                             </div>
                         </div>
 
@@ -268,15 +303,82 @@
                             </div>
                         </div>
 
+                        <!-- Свойства составных объектов (карточка, дробь,
+                             числовая прямая) -->
+                        <div id="group-props" style="display: none;">
+                            <p style="font-size: 13px; color: #64748b; margin: 4px 0;">
+                                Составной объект: перетаскивайте мышью,
+                                растягивайте за угловые точки рамки.
+                            </p>
+                        </div>
+
                         <!-- Свойства блока теста (строятся из quiz.js,
                              число вариантов у каждого вопроса своё) -->
                         <div id="quiz-props" style="display: none;">
                             <div id="quizPropsFields"></div>
                         </div>
 
+                        <!-- Свойства зоны ответа (интерактив «Перетаскивание») -->
+                        <div id="dropZoneProps" style="display: none;">
+                            <div class="prop-row">
+                                <label>Название зоны</label>
+                                <input type="text" id="dzTitle" value="Корзина" maxlength="40">
+                            </div>
+                            <div class="prop-row" id="dzAnswerRow">
+                                <label>Правильный ответ</label>
+                                <input type="text" id="dzAnswer" placeholder="например, 8">
+                            </div>
+                            <div class="prop-row" id="dzAnswerImageRow" style="display: none;">
+                                <label>Правильная картинка</label>
+                                <select id="dzAnswerImage">
+                                    <option value="apple">Яблоко 🍎</option>
+                                    <option value="star">Звезда ⭐</option>
+                                </select>
+                            </div>
+                            <div class="prop-row">
+                                <label>Тип проверки</label>
+                                <select id="dzCheckType">
+                                    <option value="value">По значению</option>
+                                    <option value="image">По картинке</option>
+                                    <option value="any">Любая карточка</option>
+                                </select>
+                            </div>
+                        </div>
+
+                                                <!-- Свойства загруженной картинки -->
+                        <div id="userImageProps" style="display: none;">
+                            <p style="font-size: 13px; color: #64748b; margin: 4px 0;">Файл: <span id="imgFileName"></span></p>
+                            <div class="prop-row">
+                                <label>Название картинки</label>
+                                <input type="text" id="imgName" maxlength="30" placeholder="например, Кот">
+                            </div>
+                            <p style="font-size: 12px; color: #64748b; margin: 2px 0 0;">
+                                С именем картинка участвует в перетаскивании
+                                и появляется в списке «Правильная картинка».
+                                Пустое имя — обычная иллюстрация.
+                            </p>
+                        </div>
+
+
                         <p id="noSelectionHint" style="font-size: 13px; color: #64748b; margin: 4px 0;">Выберите объект на холсте, чтобы изменить его свойства.</p>
 
                         <button class="tool-btn btn-delete" onclick="deleteSelected()">Удалить объект</button>
+                    </div>
+
+                    <div class="tool-group" style="margin-top: 10px;">
+                        <h3>Фон слайда</h3>
+                        <div class="prop-row">
+                            <label>Цвет фона</label>
+                            <input type="color" id="bgColor" value="#ffffff">
+                        </div>
+                        <div class="tools-grid">
+                            <button class="tool-btn" id="bgUploadBtn">Загрузить фон</button>
+                            <button class="tool-btn" id="bgResetBtn">Сбросить фон</button>
+                        </div>
+                        <input type="file" id="bgImageUpload" accept="image/png,image/jpeg,image/jpg" style="display: none;">
+                        <p style="font-size: 12px; color: #64748b; margin: 8px 0 0;">
+                            Фон применяется к текущему слайду и сохраняется вместе с ним.
+                        </p>
                     </div>
                 </div>
 
@@ -310,6 +412,9 @@
             <option value="8">Толстая</option>
         </select>
     </div>
+
+    <!-- Кнопка сброса интерактива «Перетаскивание» -->
+    <button id="showResetBtn" class="show-reset-btn" title="Вернуть карточки на исходные места">↺ Сбросить</button>
     {% endif %}
 
     <div id="toast" class="toast">Сохранено!</div>
@@ -332,26 +437,7 @@
         </div>
     </div>
 
-    <!-- Модальное окно выбора типа нового слайда -->
-    <div id="newSlideModal" class="modal-overlay" style="display: none;">
-        <div class="modal-card">
-            <h3>Какой тип слайда создать?</h3>
-            <div class="modal-options">
-                <button class="modal-option" onclick="createNewSlide('normal')">
-                    Теория
-                    <span class="modal-option-hint">Обычный слайд с фигурами, текстом и рисунком</span>
-                </button>
-                <button class="modal-option" onclick="createNewSlide('test')">
-                    Тест
-                    <span class="modal-option-hint">Слайд с интерактивными вопросами и проверкой ответа</span>
-                </button>
-            </div>
-            <button class="modal-cancel" onclick="closeNewSlideModal()">Отмена</button>
-        </div>
-    </div>
-
     <!-- Модальное окно создания вопроса -->
-        <!-- Модальное окно создания вопроса -->
     <div id="quizModal" class="modal-overlay" style="display: none;">
         <div class="modal-card">
             <h3>Новый вопрос</h3>
@@ -431,13 +517,17 @@
     <script src="{{ url_for('static', filename='js/tools-figures.js') }}"></script>
     <script src="{{ url_for('static', filename='js/tools-cards.js') }}"></script>
     <script src="{{ url_for('static', filename='js/tools-images.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/upload.js') }}"></script>
     <script src="{{ url_for('static', filename='js/table.js') }}"></script>
     <script src="{{ url_for('static', filename='js/save.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
     <script src="{{ url_for('static', filename='js/modals.js') }}"></script>
     <script src="{{ url_for('static', filename='js/draw.js') }}"></script>
     <script src="{{ url_for('static', filename='js/grid.js') }}"></script>
     {% if show_mode %}
     <script src="{{ url_for('static', filename='js/show-mode.js') }}"></script>
+    <!-- Интерактив «Перетаскивание»: только в режиме показа -->
+    <script src="{{ url_for('static', filename='js/show-drop.js') }}"></script>
     {% endif %}
 
     <!-- Переключение вкладок панели инструментов -->

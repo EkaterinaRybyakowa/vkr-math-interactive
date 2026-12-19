@@ -422,3 +422,17 @@
 .tool-tab.active {
     display: block;
 }
+
+/* Поля в модальных окнах (создание вопроса) */
+.modal-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 14px;
+    margin-bottom: 10px;
+    outline: none;
+    font-family: inherit;
+}
+.modal-input:focus { border-color: #2563eb; }
+

@@ -6,7 +6,28 @@
 function collectShapesFromLayer(targetLayer) {
     const shapes = [];
     targetLayer.getChildren().forEach(node => {
-        if (node === transformer || node.id() === 'bg' || node.id() === 'grid-group') return;
+        if (node === transformer || node.id() === 'bg' || node.id() === 'grid-group' || node.id() === 'bg-image') return;
+
+        // Блок теста — сериализуем целиком через quiz.js
+        if (node.name && node.name() === 'quiz-block') {
+            shapes.push(serializeQuiz(node));
+            return;
+        }
+
+        // Зона ответа — интерактив «Перетаскивание»
+        if (node.name && node.name() === 'drop-zone') {
+            const zrect = node.findOne('Rect');
+            shapes.push({
+                type: 'drop-zone',
+                x: node.x(), y: node.y(), rotation: node.rotation(),
+                width: zrect ? zrect.width() * node.scaleX() : 200,
+                height: zrect ? zrect.height() * node.scaleY() : 120,
+                title: node.getAttr('title') || '',
+                correctAnswer: node.getAttr('correctAnswer') || '',
+                checkType: node.getAttr('checkType') || 'value'
+            });
+            return;
+        }
 
         const basicData = {
             type: node.getClassName().toLowerCase(),
@@ -26,6 +47,9 @@ function collectShapesFromLayer(targetLayer) {
             basicData.type = 'number-card';
             let texts = node.find('Text');
             if (texts.length > 0) basicData.number = texts[0].text();
+            // Масштаб карточки (растягивание трансформером) — сохраняем,
+            // иначе в показе карточка вернётся к исходному размеру
+            basicData.scaleX = sx; basicData.scaleY = sy;
         } else if (node.id() && String(node.id()).startsWith('fraction-')) {
             basicData.type = 'fraction';
             let topNode = node.findOne('.frac-top'); let bottomNode = node.findOne('.frac-bottom');
@@ -66,7 +90,15 @@ function collectShapesFromLayer(targetLayer) {
             });
             basicData.cells = cells;
         } else if (node.getClassName() === 'Image') {
-            basicData.type = 'image'; basicData.imageName = node.name(); basicData.width = node.width() * sx; basicData.height = node.height() * sy;
+            const isUser = node.name() === 'user-image';
+            basicData.type = isUser ? 'user-image' : 'image';
+            basicData.imageName = node.name();
+            basicData.width = node.width() * sx; basicData.height = node.height() * sy;
+            if (isUser) {
+                basicData.src = node.getAttr('src') || '';
+                const lbl = (node.getAttr('label') || '').trim();
+                if (lbl) basicData.label = lbl;
+            }
         } else if (node.getClassName() === 'Text' && node.name() === 'math-symbol') {
             basicData.type = 'math-symbol'; basicData.symbol = node.text(); basicData.fontSize = node.fontSize() * sx;
             basicData.fill = node.fill(); basicData.align = node.align();

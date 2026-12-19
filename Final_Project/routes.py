@@ -5,6 +5,8 @@ from extensions import db
 from models import Teacher, Task, Template, ActivityLog
 from datetime import datetime, timedelta
 import json
+import os
+import uuid
 
 MONTH_NAMES = ['янв', 'фев', 'мар', 'апр', 'май', 'июн',
                'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
@@ -185,7 +187,7 @@ def register_routes(app):
         return render_template('login.html')
 
     # === ВЫХОД ===
-    @app.route('/logout')
+    @app.route('/logout', methods=['POST'])
     @login_required
     def logout():
         logout_user()
@@ -440,3 +442,36 @@ def register_routes(app):
         db.session.commit()
 
         return {"success": True, "message": "Сохранено"}
+
+    # === ЗАГРУЗКА КАРТИНОК (иллюстрации и фоны слайдов) ===
+    UPLOAD_FOLDER = os.path.join('static', 'uploads')
+    ALLOWED_UPLOAD_EXT = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+    MAX_UPLOAD_SIZE = 2 * 1024 * 1024  # 2 МБ
+
+    @app.route('/upload_image', methods=['POST'])
+    @login_required
+    def upload_image():
+        file = request.files.get('file')
+        if not file or not file.filename:
+            return jsonify({'success': False, 'error': 'Файл не выбран'}), 400
+
+        ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
+        if ext not in ALLOWED_UPLOAD_EXT:
+            return jsonify({'success': False,
+                            'error': 'Разрешены только изображения: PNG, JPG, GIF, WEBP'}), 400
+
+        file_bytes = file.read()
+        if len(file_bytes) > MAX_UPLOAD_SIZE:
+            return jsonify({'success': False, 'error': 'Файл больше 2 МБ'}), 400
+
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+        filename = 'user_{u}_{ts}_{rnd}.{ext}'.format(
+            u=current_user.id,
+            ts=datetime.now().strftime('%Y%m%d%H%M%S'),
+            rnd=uuid.uuid4().hex[:8],
+            ext=ext
+        )
+        with open(os.path.join(UPLOAD_FOLDER, filename), 'wb') as f:
+            f.write(file_bytes)
+
+        return jsonify({'success': True, 'url': '/static/uploads/' + filename})

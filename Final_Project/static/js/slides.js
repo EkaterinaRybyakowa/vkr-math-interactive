@@ -1,6 +1,6 @@
-// slides.js — многослайдовость: типы слайдов (теория/тест), ленивая
-// отрисовка, миниатюры с превью, дублирование, перестановка, удаление,
-// окно выбора типа при создании (в том числе для первого слайда).
+// slides.js — многослайдовость: ленивая отрисовка, миниатюры с превью,
+// дублирование, перестановка, удаление. Тип слайда больше не выбирается:
+// интерактив определяется добавленными элементами (вкладка «Интерактив»).
 // Восстановление фигур: блок теста подгоняется под слайд, карточки
 // и числовая прямая возвращают свой сохранённый масштаб.
 'use strict';
@@ -22,20 +22,48 @@ function applySavedScale(node, shapeData) {
 
 function normalizeSlides(content) {
     if (!content || typeof content !== 'object') {
-        return { slides: [{ shapes: [], gridVisible: false, type: 'normal' }], current: 0 };
+        return { slides: [{ shapes: [], gridVisible: false, type: 'test', background: null }], current: 0 };
     }
     if (Array.isArray(content.slides) && content.slides.length) {
         const slides = content.slides.map(s => ({
             shapes: Array.isArray(s.shapes) ? s.shapes : [],
             gridVisible: !!s.gridVisible,
-            type: s.type === 'test' ? 'test' : 'normal'
+            type: 'test',
+            // Фон слайда: цвет или картинка; у старых сохранений его нет
+            background: (s && s.background) || null
         }));
         let current = typeof content.current === 'number' ? content.current : 0;
         if (current < 0 || current >= slides.length) current = 0;
         return { slides: slides, current: current };
     }
     // Старый однослайдовый формат (миграция 800×600 уже применена в core.js)
-    return { slides: [{ shapes: content.shapes || [], gridVisible: !!content.gridVisible, type: 'normal' }], current: 0 };
+    return {
+        slides: [{ shapes: content.shapes || [], gridVisible: !!content.gridVisible,
+                   type: 'test', background: null }],
+        current: 0
+    };
+}
+
+
+// Собирает визуальную часть зоны ответа (рамка + подпись).
+// Используется при восстановлении из JSON.
+function buildDropZoneVisual(zone, width, height, title) {
+    zone.add(new Konva.Rect({
+        x: 0, y: 0,
+        width: width || 200,
+        height: height || 120,
+        stroke: '#94a3b8', strokeWidth: 2,
+        dash: [8, 4], cornerRadius: 10,
+        fill: 'rgba(148, 163, 184, 0.08)'
+    }));
+    zone.add(new Konva.Text({
+        x: 0, y: 0,
+        width: width || 200,
+        height: height || 120,
+        text: title || 'Корзина',
+        align: 'center', verticalAlign: 'middle',
+        fontSize: 16, fill: '#94a3b8'
+    }));
 }
 
 function restoreShapes(shapes, targetLayer) {
@@ -49,6 +77,46 @@ function restoreShapes(shapes, targetLayer) {
             // вручную в старой версии редактора) — вписываем в слайд
             fitQuizToCanvas(quizGroup);
             return;
+        } else if (shapeData.type === 'drop-zone') {
+            // Зона ответа — интерактив «Перетаскивание»
+            var zone = new Konva.Group({
+                x: shapeData.x || 0,
+                y: shapeData.y || 0,
+                rotation: shapeData.rotation || 0,
+                draggable: !SHOW_MODE,
+                name: 'drop-zone',
+                id: 'zone-' + Date.now() + '-' + Math.round(Math.random() * 1000)
+            });
+            zone.setAttr('title', shapeData.title || '');
+            zone.setAttr('correctAnswer', shapeData.correctAnswer || '');
+            zone.setAttr('checkType', shapeData.checkType || 'value');
+            buildDropZoneVisual(zone, shapeData.width, shapeData.height, shapeData.title);
+            targetLayer.add(zone);
+            return;
+                } else if (shapeData.type === 'user-image') {
+            // Загруженная учителем картинка: без имени — иллюстрация,
+            // с именем (label) — перетаскиваемая карточка
+            const uimg = new window.Image();
+            uimg.onload = function () {
+                const node = new Konva.Image({
+                    x: shapeData.x || 0, y: shapeData.y || 0,
+                    image: uimg,
+                    width: shapeData.width || 150,
+                    height: shapeData.height || 150,
+                    rotation: shapeData.rotation || 0,
+                    name: 'user-image',
+                    id: 'user-image-' + Date.now() + '-' + Math.round(Math.random() * 1000),
+                    draggable: !SHOW_MODE || !!(shapeData.label || '').trim()
+                });
+                node.setAttr('src', shapeData.src || '');
+                if (shapeData.label) node.setAttr('label', shapeData.label);
+                targetLayer.add(node);
+                targetLayer.draw();
+            };
+            uimg.onerror = function () { console.warn('Не удалось загрузить картинку: ' + shapeData.src); };
+            uimg.src = shapeData.src || '';
+            return;
+
         } else if (shapeData.type === 'number-line') {
             var nl = createCustomNumberLine(shapeData.start, shapeData.end, shapeData.x, shapeData.y);
             if (nl) applySavedScale(nl, shapeData);
@@ -116,6 +184,10 @@ function renderSlide(index) {
     var l = new Konva.Layer();
     stage.add(l);
     l.add(new Konva.Rect({ x: 0, y: 0, width: BASE_W, height: BASE_H, fill: '#ffffff', id: 'bg' }));
+
+    // Фон слайда: цвет — прямо на bg, картинка — отдельным узлом под контентом
+    if (slide.background) applySlideBackground(l, slide.background);
+
     slideLayers[index] = l;
 
     var prevLayer = layer;
@@ -126,7 +198,7 @@ function renderSlide(index) {
 
     if (SHOW_MODE) {
         l.getChildren().forEach(function (node) {
-            if (node.id() !== 'bg' && node.id() !== 'grid-group') node.draggable(false);
+            if (node.id() !== 'bg' && node.id() !== 'grid-group' && node.id() !== 'bg-image') node.draggable(false);
         });
     }
 
@@ -180,6 +252,39 @@ function drawPreviewShape(d, l) {
             });
             break;
         }
+        case 'drop-zone':
+            // Зона ответа: пунктирная рамка с подписью
+            l.add(new Konva.Rect({
+                x: x, y: y,
+                width: (d.width || 200) * k, height: (d.height || 120) * k,
+                stroke: '#94a3b8', strokeWidth: 1 * k,
+                dash: [4, 2], cornerRadius: 6 * k,
+                fill: 'rgba(148, 163, 184, 0.08)'
+            }));
+            l.add(new Konva.Text({
+                x: x, y: y,
+                width: (d.width || 200) * k, height: (d.height || 120) * k,
+                text: d.title || 'Корзина',
+                align: 'center', verticalAlign: 'middle',
+                fontSize: 10 * k, fill: '#94a3b8'
+            }));
+            break;
+        case 'user-image':
+            // Загруженная картинка: заглушка с рамкой (ради скорости
+            // само изображение в миниатюру не загружаем)
+            l.add(new Konva.Rect({
+                x: x, y: y,
+                width: (d.width || 150) * k, height: (d.height || 150) * k,
+                fill: '#dbeafe', stroke: '#3b82f6', strokeWidth: 1 * k,
+                cornerRadius: 4 * k
+            }));
+            l.add(new Konva.Text({
+                x: x, y: y,
+                width: (d.width || 150) * k, height: (d.height || 150) * k,
+                text: '🖼', align: 'center', verticalAlign: 'middle',
+                fontSize: 16 * k, fill: '#3b82f6'
+            }));
+            break;
         case 'rect':
             l.add(new Konva.Rect({
                 x: x, y: y,
@@ -241,18 +346,20 @@ function drawPreviewShape(d, l) {
                 fontSize: 12 * k, fill: '#334155'
             }));
             break;
-        case 'number-card':
+        case 'number-card': {
+            var ck = (d.scaleX || 1);
             l.add(new Konva.Rect({
-                x: x, y: y, width: 70 * k, height: 70 * k,
+                x: x, y: y, width: 70 * k * ck, height: 70 * k * ck,
                 fill: '#fde68a', stroke: '#d97706', strokeWidth: 1 * k,
                 cornerRadius: 6 * k
             }));
             l.add(new Konva.Text({
-                x: x, y: y + 20 * k, width: 70 * k, align: 'center',
+                x: x, y: y + 20 * k * ck, width: 70 * k * ck, align: 'center',
                 text: String(d.number !== undefined ? d.number : ''),
-                fontSize: 28 * k, fill: '#1e293b'
+                fontSize: 28 * k * ck, fill: '#1e293b'
             }));
             break;
+        }
         case 'fraction':
             l.add(new Konva.Text({
                 x: x, y: y, text: String(d.top !== undefined ? d.top : ''),
@@ -298,7 +405,7 @@ function drawPreviewShape(d, l) {
     }
 }
 
-function buildPreview(shapes, gridOn) {
+function buildPreview(shapes, gridOn, background) {
     var tempDiv = document.createElement('div');
     tempDiv.style.cssText = 'position:absolute;left:-9999px;top:0;';
     document.body.appendChild(tempDiv);
@@ -306,7 +413,10 @@ function buildPreview(shapes, gridOn) {
     var st = new Konva.Stage({ container: tempDiv, width: PREVIEW_W, height: PREVIEW_H });
     var l = new Konva.Layer();
     st.add(l);
-    l.add(new Konva.Rect({ x: 0, y: 0, width: PREVIEW_W, height: PREVIEW_H, fill: '#ffffff' }));
+    l.add(new Konva.Rect({
+        x: 0, y: 0, width: PREVIEW_W, height: PREVIEW_H,
+        fill: (background && background.type === 'color') ? background.value : '#ffffff'
+    }));
 
     if (gridOn) {
         var g = new Konva.Group();
@@ -347,7 +457,7 @@ function renderThumbnails() {
             if (i === currentSlideIndex && slideLayers[i]) {
                 url = slideLayers[i].toDataURL({ pixelRatio: PREVIEW_K });
             } else {
-                url = buildPreview(s.shapes, s.gridVisible);
+                url = buildPreview(s.shapes, s.gridVisible, s.background);
             }
             thumbCache[i] = url;
         }
@@ -356,7 +466,7 @@ function renderThumbnails() {
 
         var label = document.createElement('span');
         label.className = 'slide-thumb-label';
-        label.textContent = 'Слайд ' + (i + 1) + (s.type === 'test' ? ' · тест' : '');
+        label.textContent = 'Слайд ' + (i + 1);
         div.appendChild(label);
 
         var dup = document.createElement('button');
@@ -515,39 +625,12 @@ function showSlide(index) {
     fitStageToWindow();
 }
 
-// === СОЗДАНИЕ СЛАЙДОВ (с выбором типа) ===
+// === СОЗДАНИЕ СЛАЙДОВ ===
 
-// Флаг: сейчас выбирается тип ПЕРВОГО слайда нового задания
-var pickingFirstSlideType = false;
-
-function showNewSlideModal(isFirst) {
-    if (SHOW_MODE) return;
-    pickingFirstSlideType = !!isFirst;
-    var m = document.getElementById('newSlideModal');
-    if (m) m.style.display = 'flex';
-}
-
-function closeNewSlideModal() {
-    pickingFirstSlideType = false;
-    var m = document.getElementById('newSlideModal');
-    if (m) m.style.display = 'none';
-}
-
-function createNewSlide(type) {
-    if (pickingFirstSlideType) {
-        // Первому слайду нового задания присваиваем выбранный тип
-        pickingFirstSlideType = false;
-        closeNewSlideModal();
-        slidesData[0].type = type;
-        thumbCache = [];
-        renderThumbnails();
-        return;
-    }
-    closeNewSlideModal();
-    addSlide(type);
-}
-
-function addSlide(type) {
+// Тип слайда больше не выбирается: все слайды создаются одинаковыми,
+// интерактив задаётся добавленными элементами (вкладка «Интерактив»).
+// В поле type пишем 'test' — для совместимости со старой логикой тестов.
+function addSlide() {
     if (SHOW_MODE) return;
     if (!slidesData) return;
     if (slidesData.length >= MAX_SLIDES) { alert('Максимум 50 слайдов.'); return; }
@@ -555,7 +638,7 @@ function addSlide(type) {
     slidesData[currentSlideIndex].shapes = collectShapesFromLayer(layer);
     slidesData[currentSlideIndex].gridVisible = !!gridShape;
 
-    slidesData.push({ shapes: [], gridVisible: false, type: type || 'normal' });
+    slidesData.push({ shapes: [], gridVisible: false, type: 'test' });
     showSlide(slidesData.length - 1);
 }
 
@@ -567,14 +650,6 @@ function initSlides() {
 
     if (!SHOW_MODE) {
         var btn = document.querySelector('.btn-new-slide');
-        if (btn) btn.addEventListener('click', function () { showNewSlideModal(false); });
-
-        // Новое задание: контента ещё нет — предлагаем выбрать тип первого слайда
-        var raw = SAVED_CONTENT;
-        var isNewTask = !raw ||
-            (typeof raw === 'object' && !Array.isArray(raw.slides));
-        if (isNewTask) {
-            showNewSlideModal(true);
-        }
+        if (btn) btn.addEventListener('click', function () { addSlide(); });
     }
 }

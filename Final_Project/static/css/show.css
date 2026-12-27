@@ -1,6 +1,8 @@
 /* show.css — режим показа: холст на весь экран, элементы управления.
    Раскладка: кнопки сверху справа, панель рисования по центру внизу,
-   стрелки листания в правом нижнем углу, счётчик рядом с ними. */
+   стрелки листания в правом нижнем углу, счётчик рядом с ними,
+   ряд инструментов (Отменить / Вернуть / Очистить всё / Сбросить)
+   слева внизу. */
 
 /* === БАЗА РЕЖИМА ПОКАЗА === */
 body.show-mode {
@@ -52,7 +54,8 @@ body.show-mode .canvas-wrapper {
     border-color: #fecaca;
 }
 
-/* === ПАНЕЛЬ РИСОВАНИЯ — ПО ЦЕНТРУ ВНИЗУ === */
+/* === ПАНЕЛЬ РИСОВАНИЯ — ПО ЦЕНТРУ ВНИЗУ ===
+   Кисточка, ластик (взаимоисключающие), цвет и толщина линии */
 .show-draw-toolbar {
     position: fixed;
     bottom: 16px;
@@ -72,6 +75,13 @@ body.show-mode .canvas-wrapper {
     background: transparent;
     cursor: pointer;
     font-size: 14px;
+}
+/* Активный ластик подсвечен синим — как активная кисточка */
+#showEraserBtn.active {
+    background: #2563eb;
+    color: #fff;
+    border-radius: 8px;
+    padding: 4px 8px;
 }
 
 /* === СТРЕЛКИ ЛИСТАНИЯ — В ПРАВОМ НИЖНЕМ УГЛУ === */
@@ -119,11 +129,20 @@ body.show-mode .canvas-wrapper {
     pointer-events: none;
 }
 
-/* === КНОПКА «СБРОСИТЬ» — СЛЕВА ВНИЗУ === */
-.show-reset-btn {
+/* === РЯД ИНСТРУМЕНТОВ ПОКАЗА — СЛЕВА ВНИЗУ ===
+   Отменить, Вернуть, Очистить всё, Сбросить — в одну линию.
+   Позиционирование живёт ТОЛЬКО на обёртке .show-reset-bar:
+   у кнопок его нет, поэтому наложение невозможно */
+.show-reset-bar {
     position: fixed;
     bottom: 16px;
     left: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 1000;
+}
+.show-reset-btn {
     padding: 10px 18px;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
@@ -131,10 +150,14 @@ body.show-mode .canvas-wrapper {
     color: #1e293b;
     font-size: 14px;
     cursor: pointer;
-    z-index: 1000;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 .show-reset-btn:active { transform: scale(0.97); }
+.show-reset-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+    transform: none;
+}
 
 /* === БЕЙДЖ «ВЕРНО!» / «ОШИБКА» === */
 #showBadge {

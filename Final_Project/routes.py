@@ -74,11 +74,15 @@ def _collect_activity(teacher_id):
 
 
 def _strip_quiz_answers(content):
-    """Убирает правильные ответы из блоков теста (correctIndex и
-    correctAnswers). Вызывается перед отдачей контента в режим показа,
-    чтобы правильный ответ нельзя было подсмотреть в исходном коде
-    страницы. Изменяет только копию данных в памяти запроса — база
-    не трогается."""
+    """Убирает ответы из контента перед отдачей в режим показа, чтобы
+    их нельзя было подсмотреть в исходном коде страницы:
+    - correctIndex / correctAnswers у блоков теста;
+    - connections — пары интерактива «Соединение линиями»;
+    - dzAnswer / dzAnswerImage — ответы зон «Перетаскивания»
+      (dzCheckType остаётся: тип проверки ответа не раскрывает).
+    Проверки выполняются запросами к серверу, где лежит полный
+    контент. Изменяется только копия в памяти запроса — база не
+    трогается."""
     try:
         data = json.loads(content) if isinstance(content, str) else content
     except (ValueError, TypeError):
@@ -88,10 +92,17 @@ def _strip_quiz_answers(content):
     for slide in data.get('slides', []):
         if not isinstance(slide, dict):
             continue
+        # Пары «Соединения» — только на сервере
+        slide.pop('connections', None)
         for shape in slide.get('shapes', []):
-            if isinstance(shape, dict) and shape.get('type') == 'quiz':
+            if not isinstance(shape, dict):
+                continue
+            if shape.get('type') == 'quiz':
                 shape.pop('correctIndex', None)
                 shape.pop('correctAnswers', None)
+            # Ответы зон перетаскивания — только на сервере
+            shape.pop('dzAnswer', None)
+            shape.pop('dzAnswerImage', None)
     return data
 
 
@@ -384,6 +395,122 @@ def register_routes(app):
                            correct_index=idx if show_correct else None)
 
         return jsonify(error='quiz not found'), 404
+
+    # === СЕРВЕРНАЯ ПРОВЕРКА ИНТЕРАКТИВОВ ===
+    # Эталоны (пары «Соединения», ответы зон «Перетаскивания») живут
+    # только здесь. Клиент шлёт идентификаторы, получает вердикт.
+
+    def _norm(s):
+        """Нормализация строки: без пробелов по краям, регистр
+        и ё/е не влияют на сравнение."""
+        return str(s or '').strip().lower().replace('ё', 'е')
+
+    def _get_slide(task, idx):
+        """Слайд по индексу из ПОЛНОГО контента задания (не очищенного)."""
+        content = task.content
+        if isinstance(content, str):
+            try:
+                content = json.loads(content) if content else {}
+            except (TypeError, ValueError):
+                return None
+        if not isinstance(content, dict):
+            return None
+        slides = content.get('slides', [])
+        if not isinstance(slides, list):
+            return None
+        try:
+            idx = int(idx)
+        except (TypeError, ValueError):
+            return None
+        if idx < 0 or idx >= len(slides) or not isinstance(slides[idx], dict):
+            return None
+        return slides[idx]
+
+    def _find_shape(shapes, sid):
+        """Ищет фигуру по shapeId, включая вложенность групп."""
+        for sh in shapes:
+            if not isinstance(sh, dict):
+                continue
+            if str(sh.get('shapeId', '')) == sid or str(sh.get('id', '')) == sid:
+                return sh
+            children = sh.get('children') or sh.get('shapes') or []
+            if isinstance(children, list):
+                found = _find_shape(children, sid)
+                if found:
+                    return found
+        return None
+
+    @app.route('/task/<int:task_id>/check-connect', methods=['POST'])
+    @login_required
+    def check_connect(task_id):
+        """Проверка пары «Соединение линиями». Эталон — connections
+        слайда; порядок пары не важен."""
+        task = Task.query.get_or_404(task_id)
+        data = request.get_json(silent=True) or {}
+        slide = _get_slide(task, data.get('slide', 0))
+        if slide is None:
+            return jsonify(ok=False, error='bad slide'), 400
+
+        a = str(data.get('aId', ''))
+        b = str(data.get('bId', ''))
+        if not a or not b or a == b:
+            return jsonify(ok=False)
+
+        conns = slide.get('connections') or []
+        ok = any(
+            {a, b} == {str(c.get('from', '')), str(c.get('to', ''))}
+            for c in conns
+            if isinstance(c, dict)
+        )
+        return jsonify(ok=bool(ok))
+
+    @app.route('/task/<int:task_id>/connect-meta', methods=['POST'])
+    @login_required
+    def connect_meta(task_id):
+        """Метаданные пар слайда для интерфейса: кто участвует и сколько
+        пар на каждого. Сами соединения (кто с кем) не отдаются —
+        по ним рисуются рамки подсветки и считается «все пары
+        соединены»."""
+        task = Task.query.get_or_404(task_id)
+        data = request.get_json(silent=True) or {}
+        slide = _get_slide(task, data.get('slide', 0))
+        conns = (slide.get('connections') or []) if slide else []
+
+        degrees = {}
+        for c in conns:
+            if not isinstance(c, dict):
+                continue
+            for key in ('from', 'to'):
+                sid = str(c.get(key, ''))
+                if sid:
+                    degrees[sid] = degrees.get(sid, 0) + 1
+        return jsonify(participants=list(degrees.keys()), degrees=degrees)
+
+    @app.route('/task/<int:task_id>/check-drop', methods=['POST'])
+    @login_required
+    def check_drop(task_id):
+        """Проверка перетаскивания. Эталон — dzAnswer / dzAnswerImage
+        зоны ответа; тип проверки берётся у зоны на сервере."""
+        task = Task.query.get_or_404(task_id)
+        data = request.get_json(silent=True) or {}
+        slide = _get_slide(task, data.get('slide', 0))
+        if slide is None:
+            return jsonify(ok=False, error='bad slide'), 400
+
+        zone = _find_shape(slide.get('shapes', []), str(data.get('zoneId', '')))
+        if not zone:
+            return jsonify(ok=False, error='bad zone'), 400
+
+        ctype = zone.get('dzCheckType', 'value')
+        if ctype == 'any':
+            return jsonify(ok=True)
+
+        payload = data.get('payload') or {}
+        if ctype == 'image':
+            ok = _norm(payload.get('imageId')) == _norm(zone.get('dzAnswerImage'))
+        else:
+            ok = _norm(payload.get('value')) == _norm(zone.get('dzAnswer'))
+        return jsonify(ok=bool(ok))
 
     # === СОХРАНЕНИЕ ХОЛСТА (AJAX) ===
     @app.route('/task/<int:task_id>/save-content', methods=['POST'])

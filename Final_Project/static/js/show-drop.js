@@ -1,6 +1,17 @@
 // show-drop.js — интерактив «Перетаскивание» в режиме показа.
+// ПРОВЕРКА — НА СЕРВЕРЕ: клиент отправляет идентификатор зоны
+// (shapeId) и значение карточки, вердикт приходит ответом запроса
+// (api-check.js → /task/<id>/check-drop). Эталоны зон (dzAnswer,
+// dzAnswerImage) в JSON показа отсутствуют — их вычистил сервер.
+//
 // Поддерживает: числовые карточки (number-card-…), встроенные картинки
 // (apple/star) и именованные загруженные картинки (user-image с label).
+// Узлы, участвующие в парах «Соединения линиями» (метка _connectNode),
+// перетаскиванию не подлежат.
+//
+// Пока идёт запрос, карточка стоит в зоне; по вердикту — зелёная
+// зона и фиксация карточки либо красная зона и возврат карточки.
+// Если сеть не ответила — карточка возвращается на место без вердикта.
 'use strict';
 
 (function () {
@@ -25,6 +36,8 @@
 
     function isCard(node) {
         if (!node) return false;
+        // Узел из пар «Соединения линиями» — не карточка перетаскивания
+        if (node.getAttr && node.getAttr('_connectNode')) return false;
         if (node.id && String(node.id() || '').indexOf('number-card-') === 0) return true;
         if (isUserImageCard(node)) return true;
         // Встроенные картинки: apple/star (Image) или группа с картинкой внутри
@@ -98,23 +111,16 @@
         return t ? String(t.text()).trim() : '';
     }
 
-    /* Сопоставление ответа зоны со значением карточки */
-    function matchesAnswer(value, answer) {
-        value = String(value || '').trim().toLowerCase();
-        answer = String(answer || '').trim().toLowerCase();
-
-        // Русские названия встроенных картинок приводим к английским именам
-        if (answer === 'яблоко') answer = 'apple';
-        if (answer === 'звезда' || answer === 'звёздочка') answer = 'star';
-
-        if (value === answer) return true;
-
-        // Запасной вариант для старых зон, где ответ — путь к файлу:
-        // сравниваем имена файлов
-        if (value.indexOf('/static/uploads') === 0 || answer.indexOf('/static/uploads') === 0) {
-            return value.split('/').pop() === answer.split('/').pop();
+    /* shapeId зоны: на самом узле или у родителя-группы.
+       Сервер ищет зону по этому идентификатору в полном контенте. */
+    function shapeIdOf(node) {
+        var n = node;
+        while (n && n.getAttr) {
+            var sid = n.getAttr('shapeId');
+            if (sid) return String(sid);
+            n = n.getParent ? n.getParent() : null;
         }
-        return false;
+        return '';
     }
 
     function handleDragEnd(card, layer) {
@@ -138,39 +144,68 @@
         });
         if (!hit) return; // бросил мимо зон — карточка остаётся где бросил
 
-        var checkType = hit.getAttr('checkType') || 'value';
+        // «Любая карточка» — правило интерфейса, не секрет: проверяем локально
         var isImg = isImageNode(card) ||
-                    (card.getClassName && card.getClassName() === 'Group' && card.findOne && !!card.findOne('Image'));
-        var ok = false;
-
-        if (checkType === 'any') {
-            ok = true;
-        } else if (checkType === 'image') {
-            // Проверка по картинке: имя картинки против ответа зоны
-            ok = isImg && matchesAnswer(cardValue(card), hit.getAttr('correctAnswer'));
-        } else {
-            // Проверка по значению: текст карточки против ответа зоны
-            ok = !isImg && matchesAnswer(cardValue(card), hit.getAttr('correctAnswer'));
+                    (card.getClassName && card.getClassName() === 'Group' &&
+                     card.findOne && !!card.findOne('Image'));
+        if ((hit.getAttr('checkType') || 'value') === 'any') {
+            finishOk(hit, card, layer, stage, cr);
+            return;
         }
 
-        if (ok) {
-            paintZone(hit, OK_COLOR, OK_FILL, layer, false);
-            card.setAttr('_solved', true);
-            card.draggable(false);
-            // Мягко ставим карточку по центру зоны
-            var zr = hit.getClientRect({ relativeTo: stage });
-            card.move({
-                x: (zr.x + zr.width / 2) - (cr.x + cr.width / 2),
-                y: (zr.y + zr.height / 2) - (cr.y + cr.height / 2)
-            });
-            layer.batchDraw();
-            showBadge('Верно!', OK_COLOR);
-        } else {
-            paintZone(hit, ERR_COLOR, ERR_FILL, layer, true);
-            card.position({ x: card.getAttr('_start').x, y: card.getAttr('_start').y });
-            layer.batchDraw();
-            showBadge('Ошибка', ERR_COLOR);
+        // Зоне «по значению» картинка не подходит — тоже локальное правило
+        var checkType = hit.getAttr('checkType') || 'value';
+        if (checkType === 'value' && isImg) {
+            finishErr(hit, card, layer);
+            return;
         }
+
+        // Проверка на сервере: идентификатор зоны + значение/картинка
+        var zoneId = shapeIdOf(hit);
+        if (!zoneId || typeof window.apiCheckDrop !== 'function') return;
+
+        var payload = checkType === 'image'
+            ? { imageId: cardValue(card) }
+            : { value: cardValue(card) };
+
+        window.apiCheckDrop(
+            typeof currentSlideIndex !== 'undefined' ? currentSlideIndex : 0,
+            zoneId,
+            payload,
+            function (res) {
+                if (res && res.ok) {
+                    finishOk(hit, card, layer, stage, cr);
+                } else {
+                    finishErr(hit, card, layer);
+                }
+            },
+            function () {
+                // Сеть не ответила: возвращаем карточку без вердикта
+                card.position({ x: card.getAttr('_start').x, y: card.getAttr('_start').y });
+                layer.batchDraw();
+            }
+        );
+    }
+
+    function finishOk(zone, card, layer, stage, cr) {
+        paintZone(zone, OK_COLOR, OK_FILL, layer, false);
+        card.setAttr('_solved', true);
+        card.draggable(false);
+        // Мягко ставим карточку по центру зоны
+        var zr = zone.getClientRect({ relativeTo: stage });
+        card.move({
+            x: (zr.x + zr.width / 2) - (cr.x + cr.width / 2),
+            y: (zr.y + zr.height / 2) - (cr.y + cr.height / 2)
+        });
+        layer.batchDraw();
+        showBadge('Верно!', OK_COLOR);
+    }
+
+    function finishErr(zone, card, layer) {
+        paintZone(zone, ERR_COLOR, ERR_FILL, layer, true);
+        card.position({ x: card.getAttr('_start').x, y: card.getAttr('_start').y });
+        layer.batchDraw();
+        showBadge('Ошибка', ERR_COLOR);
     }
 
     function paintZone(zone, stroke, fill, layer, revert) {

@@ -223,8 +223,24 @@
                         </div>
                         <input type="file" id="imageUpload" accept="image/png,image/jpeg,image/jpg,image/gif,image/webp" style="display: none;">
                         <p style="font-size: 12px; color: #64748b; margin: 8px 0 0;">
-                            PNG, JPG, GIF, WEBP до 2 МБ. Чтобы картинка участвовала
-                            в перетаскивании, включите галочку в её свойствах.
+                            PNG, JPG, GIF, WEBP до 2 МБ. Дайте картинке имя —
+                            она станет перетаскиваемой карточкой и появится
+                            в списке «Правильная картинка» у зон ответа.
+                        </p>
+                    </div>
+
+                    <!-- ВКЛАДКА: ИНТЕРАКТИВ — СОЕДИНЕНИЕ ЛИНИЯМИ -->
+                    <div class="tool-group">
+                        <h3>Соединение линиями</h3>
+                        <div class="tools-grid">
+                            <button class="tool-btn" id="linkPairsBtn">Связать пары</button>
+                            <button class="tool-btn" id="breakPairsBtn">Разорвать пары</button>
+                        </div>
+                        <p style="font-size: 12px; color: #64748b; margin: 8px 0 0;">
+                            «Связать пары»: кликните первый объект, затем второй —
+                            между ними появится пунктирная линия. Один объект может
+                            входить в несколько пар (например, все круги между собой).
+                            «Разорвать пары»: клик по объекту удаляет все его связи.
                         </p>
                     </div>
                 </div>
@@ -345,7 +361,7 @@
                             </div>
                         </div>
 
-                                                <!-- Свойства загруженной картинки -->
+                        <!-- Свойства загруженной картинки -->
                         <div id="userImageProps" style="display: none;">
                             <p style="font-size: 13px; color: #64748b; margin: 4px 0;">Файл: <span id="imgFileName"></span></p>
                             <div class="prop-row">
@@ -358,7 +374,6 @@
                                 Пустое имя — обычная иллюстрация.
                             </p>
                         </div>
-
 
                         <p id="noSelectionHint" style="font-size: 13px; color: #64748b; margin: 4px 0;">Выберите объект на холсте, чтобы изменить его свойства.</p>
 
@@ -403,8 +418,19 @@
 
     <div id="slideCounter" class="show-slide-counter">1 / 1</div>
 
+    <!-- Панель рисования: кисточка и ластик (взаимоисключающие),
+         цвет и толщина линии -->
     <div class="show-draw-toolbar">
         <button id="showDrawBtn" onclick="toggleDrawMode()">✏️ Рисовать</button>
+        <button id="showEraserBtn" title="Стереть нарисованные линии">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                 stroke-linejoin="round" style="vertical-align:middle">
+                <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/>
+                <path d="M22 21H7"/><path d="m5 11 9 9"/>
+            </svg>
+            <span style="margin-left:6px">Ластик</span>
+        </button>
         <input type="color" id="showDrawColor" value="#ef4444" title="Цвет линии">
         <select id="showDrawWidth" title="Толщина линии">
             <option value="2">Тонкая</option>
@@ -413,8 +439,15 @@
         </select>
     </div>
 
-    <!-- Кнопка сброса интерактива «Перетаскивание» -->
-    <button id="showResetBtn" class="show-reset-btn" title="Вернуть карточки на исходные места">↺ Сбросить</button>
+    <!-- Инструменты показа: отмена, возврат, очистка рисунка
+         и сброс интерактивов («Перетаскивание», «Соединение линиями»).
+         Кнопки в одном ряду flex-контейнера .show-reset-bar (show.css) -->
+    <div class="show-reset-bar">
+        <button id="showUndoBtn" class="show-reset-btn" title="Отменить последнее действие" disabled>⟲ Отменить</button>
+        <button id="showRedoBtn" class="show-reset-btn" title="Повторить отменённое действие" disabled>⟳ Вернуть</button>
+        <button id="showClearAllBtn" class="show-reset-btn" title="Стереть всё нарисованное на слайде">Очистить всё</button>
+        <button id="showResetBtn" class="show-reset-btn" title="Вернуть карточки на исходные места">↺ Сбросить</button>
+    </div>
     {% endif %}
 
     <div id="toast" class="toast">Сохранено!</div>
@@ -505,6 +538,9 @@
         window.SHOW_URL = "{{ url_for('show_task', task_id=task.id) }}";
         window.SHOW_START_SLIDE = {{ start_slide if start_slide is defined and start_slide is not none else 0 }};
         window.CHECK_URL = "{{ url_for('check_answer', task_id=task.id) }}";
+        window.CHECK_CONNECT_URL = "{{ url_for('check_connect', task_id=task.id) }}";
+        window.CONNECT_META_URL = "{{ url_for('connect_meta', task_id=task.id) }}";
+        window.CHECK_DROP_URL = "{{ url_for('check_drop', task_id=task.id) }}";
     </script>
 
     <!-- Все скрипты грузим всегда: в показе они нужны для восстановления
@@ -524,11 +560,21 @@
     <script src="{{ url_for('static', filename='js/modals.js') }}"></script>
     <script src="{{ url_for('static', filename='js/draw.js') }}"></script>
     <script src="{{ url_for('static', filename='js/grid.js') }}"></script>
+    <!-- Режим связывания пар (редактор): грузим всегда, в показе неактивен -->
+    <script src="{{ url_for('static', filename='js/editor-connect.js') }}"></script>
     {% if show_mode %}
     <script src="{{ url_for('static', filename='js/show-mode.js') }}"></script>
+    <!-- Серверная проверка интерактивов: общие запросчики для
+         show-drop.js и show-connect.js -->
+    <script src="{{ url_for('static', filename='js/api-check.js') }}"></script>
     <!-- Интерактив «Перетаскивание»: только в режиме показа -->
     <script src="{{ url_for('static', filename='js/show-drop.js') }}"></script>
+    <!-- Интерактив «Соединение линиями»: только в режиме показа -->
+    <script src="{{ url_for('static', filename='js/show-connect.js') }}"></script>
     {% endif %}
+    <!-- Инструменты показа: ластик, отмена/возврат, очистка.
+         Грузим всегда, но внутри скрипт сам выходит, если не показ -->
+    <script src="{{ url_for('static', filename='js/show-tools.js') }}"></script>
 
     <!-- Переключение вкладок панели инструментов -->
     <script>

@@ -3,12 +3,18 @@
 // initSlides). Запуск сцены отложен таймером до загрузки всех скриптов.
 'use strict';
 
+
 function initKonva() {
     if (typeof Konva === 'undefined') return false;
     var container = document.getElementById('canvas-container');
     if (!container) return false;
 
     try {
+        // Перетаскивание на интерактивной доске: палец/стилус могут
+        // «съехать» с объекта в момент drag — захват pointer-событий
+        // не даёт браузеру прервать перетаскивание
+        Konva.capturePointerEventsEnabled = true;
+
         stage = new Konva.Stage({
             container: 'canvas-container',
             width: BASE_W,
